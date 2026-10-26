@@ -26,9 +26,9 @@ public final class ControlReader {
     public static final String HOJA = "Control";
     static final List<String> COLUMNAS = List.of(
             "Caso", "IdPrueba", "Ejecutar", "TipoDocumento", "NumDocumento", "Clave", "OTP", "TipoProducto", "Monto",
-            "Observaciones");
+            "Cuenta", "Observaciones");
     /** Columnas que pueden faltar en la hoja: se leen como vacias. */
-    private static final List<String> OPCIONALES = List.of("IdPrueba");
+    private static final List<String> OPCIONALES = List.of("IdPrueba", "Cuenta");
 
     private ControlReader() {
     }
@@ -51,7 +51,7 @@ public final class ControlReader {
                 if (String.join("", v).isBlank()) {
                     continue;
                 }
-                filas.add(new FilaControl(r, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]));
+                filas.add(new FilaControl(r, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]));
             }
             return filas;
         } catch (IOException e) {

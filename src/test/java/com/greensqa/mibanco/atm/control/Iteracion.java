@@ -35,6 +35,7 @@ public class Iteracion {
     private String otp;
     private TipoProducto tipoProducto;
     private BigDecimal montoEsperado;
+    private String cuenta;
 
     private LocalDateTime inicio;
     private Duration duracion;
@@ -84,6 +85,11 @@ public class Iteracion {
     void datosProducto(TipoProducto tipo, BigDecimal montoEsperado) {
         this.tipoProducto = tipo;
         this.montoEsperado = montoEsperado;
+    }
+
+    /** @param ultimosDigitos ultimos 4 digitos de la cuenta que se abre */
+    void datosCuenta(String ultimosDigitos) {
+        this.cuenta = ultimosDigitos;
     }
 
     void identificarCaso(CasoPrueba caso) {
@@ -191,6 +197,8 @@ public class Iteracion {
                 + "\nOTP: " + (otp == null ? "" : "*".repeat(otp.length()))
                 + (tipoProducto == null ? "" : "\nTipoProducto: " + tipoProducto
                 + "\nMonto esperado: " + (montoEsperado == null ? "(no informado: solo se valida el formato)" : "informado"))
+                + (caso != null && caso.deDetalleCuenta()
+                ? "\nCuenta: " + (cuenta == null ? "(no informada: la primera cuenta de ahorros del Home)" : "**** " + cuenta) : "")
                 + "\nObservaciones: " + fila.observaciones();
     }
 
@@ -207,6 +215,8 @@ public class Iteracion {
     public String clave() { return clave; }
     public String otp() { return otp; }
     public TipoProducto tipoProducto() { return tipoProducto; }
+    /** Ultimos 4 digitos de la cuenta a abrir; null = la primera cuenta del tipo de la iteracion. */
+    public String cuenta() { return cuenta; }
     public BigDecimal montoEsperado() { return montoEsperado; }
     public LocalDateTime inicio() { return inicio; }
     public Duration duracion() { return duracion; }

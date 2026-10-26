@@ -209,10 +209,11 @@ public class CuentasSteps {
 
     @And("la imagen del comprobante queda guardada en el dispositivo")
     public void imagenDelComprobanteGuardada() {
-        Allure.step("Imagen " + descarga.ruta() + ": guardada " + descarga.guardado() + ", " + descarga.bytes()
+        Evidencias.capturaPng("Comprobante descargado (imagen guardada en el dispositivo)", descarga.imagen());
+        Allure.step("Imagen " + descarga.ruta() + ": guardada " + descarga.guardado() + ", " + descarga.imagen().length
                 + " bytes adjuntos a la evidencia, borrada del dispositivo " + descarga.borrado());
         assertThat(descarga.guardado()).as("La imagen del comprobante se guarda en %s", descarga.ruta()).isTrue();
-        assertThat(descarga.bytes()).as("Tamano de la imagen del comprobante").isPositive();
+        assertThat(descarga.imagen().length).as("Tamano de la imagen del comprobante").isPositive();
         if (!descarga.borrado()) {
             Allure.step("Observacion: no se pudo borrar " + descarga.ruta() + " del dispositivo; borrarla a mano");
         }
@@ -227,7 +228,8 @@ public class CuentasSteps {
     public void seAbreMenuDeCompartir() {
         Allure.step("Menu de compartir: '" + compartir.encabezado() + "' | vista previa: '" + compartir.vistaPrevia() + "'");
         assertThat(compartir.visible()).as("Se abre el menu de compartir del dispositivo").isTrue();
-        assertThat(compartir.encabezado()).as("El menu comparte una imagen").containsIgnoringCase("imagen");
+        // El encabezado sigue el idioma del dispositivo: "1 imagen" en espanol, "Sharing image" en ingles
+        assertThat(compartir.encabezado()).as("El menu comparte una imagen").containsIgnoringCase("imag");
         assertThat(compartir.vistaPrevia()).as("Vista previa del comprobante").startsWithIgnoringCase("Comprobante");
         assertThat(compartir.cerrado()).as("Al cancelar sin elegir app vuelve al detalle de la transaccion").isTrue();
     }

@@ -11,5 +11,6 @@ public record FilaControl(int fila,
                           String otp,
                           String tipoProducto,
                           String monto,
+                          String cuenta,
                           String observaciones) {
 }

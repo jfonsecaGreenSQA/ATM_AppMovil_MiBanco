@@ -50,7 +50,7 @@ Feature: Cuentas del cliente en la App Mi Banco
     And la imagen del comprobante queda guardada en el dispositivo
 
   # El menu se cierra sin elegir app: no se envia nada. Muestra contactos del dispositivo, por eso el video se detiene
-  # antes de abrirlo y del menu solo queda como evidencia su encabezado y su vista previa.
+  # antes de abrirlo y del menu solo queda una captura recortada hasta la vista previa (sin contactos ni apps).
   @39573 @HappyPath
   Scenario: Compartir el comprobante de una transacción
     Given que un cliente registrado con cuenta de ahorros inició sesión en la app

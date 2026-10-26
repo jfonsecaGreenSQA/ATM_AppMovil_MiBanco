@@ -64,6 +64,9 @@ public class MotorReglas {
                 if (!c.deProductos() && !(fila.tipoProducto().isBlank() && fila.monto().isBlank())) {
                     errores.add("TipoProducto y Monto solo aplican a los casos de productos del Home; deje vacias las columnas");
                 }
+                if (!c.deDetalleCuenta() && !fila.cuenta().isBlank()) {
+                    errores.add("Cuenta solo aplica a los casos del detalle de cuenta; deje vacia la columna");
+                }
             });
             if (errores.isEmpty()) {
                 it.aprobar(caso.get());
@@ -137,11 +140,24 @@ public class MotorReglas {
 
     /**
      * Detalle de cuenta: ingresa como en el login con un cliente que muestre la cuenta de ahorros (con AUTO se busca en
-     * el listado como en los productos del Home). TipoProducto y Monto no aplican.
+     * el listado como en los productos del Home). TipoProducto y Monto no aplican. Cuenta vacia = la primera cuenta de
+     * ahorros del Home; si se informa (los ultimos 4 digitos o el numero completo) se abre esa cuenta, y como es de un
+     * cliente en particular no se admite con NumDocumento AUTO.
      */
     private void reglasDetalleCuenta(FilaControl fila, Iteracion it, List<String> errores) {
         reglasLogin(fila, it, errores);
         it.datosProducto(TipoProducto.AHORRO, null);
+        if (fila.cuenta().isBlank()) {
+            return;
+        }
+        String digitos = fila.cuenta().replaceAll("[\\s*-]", "");
+        if (!digitos.matches("\\d{4,}")) {
+            errores.add("Cuenta invalida: " + fila.cuenta() + " (ultimos 4 digitos de la cuenta, p. ej. 3953)");
+        } else if (it.documentoAutomatico()) {
+            errores.add("Con Cuenta informada el NumDocumento debe ser el del cliente de esa cuenta, no AUTO");
+        } else {
+            it.datosCuenta(digitos.substring(digitos.length() - 4));
+        }
     }
 
     /** OTP vacio = OTP de certificacion configurado (otp.defecto). */

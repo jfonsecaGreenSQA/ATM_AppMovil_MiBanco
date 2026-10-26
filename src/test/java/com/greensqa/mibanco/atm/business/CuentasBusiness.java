@@ -38,9 +38,20 @@ public class CuentasBusiness {
         return productos.ingresarConProducto(it);
     }
 
-    /** Abre el detalle de la primera cuenta del tipo de la iteracion que mostro el Home. */
+    /**
+     * Abre el detalle de la cuenta de la columna Cuenta (por sus ultimos 4 digitos) o, si no se informo, de la primera
+     * cuenta del tipo de la iteracion que mostro el Home.
+     *
+     * @throws IllegalStateException "Dato no apto" si el Home no muestra la cuenta informada
+     */
     public boolean abrirDetalle(Iteracion it) {
-        return abrirDetalle(productos.productosDe(it.tipoProducto()).get(0));
+        List<ProductoHome> cuentas = productos.productosDe(it.tipoProducto());
+        if (it.cuenta() == null) {
+            return abrirDetalle(cuentas.get(0));
+        }
+        return abrirDetalle(cuentas.stream().filter(c -> c.titulo().replaceAll("\\D", "").endsWith(it.cuenta())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Dato no apto: el cliente no muestra la cuenta **** " + it.cuenta()
+                        + " en el Home. Cuentas que muestra: " + cuentas.stream().map(ProductoHome::titulo).toList())));
     }
 
     /** Abre el detalle de la cuenta de esa tarjeta del Home. */
@@ -120,23 +131,22 @@ public class CuentasBusiness {
         } catch (TimeoutException e) {
             guardado = false;
         }
-        int bytes = 0;
+        byte[] imagen = new byte[0];
         if (guardado) {
             try {
-                byte[] imagen = ArchivosDispositivo.leer(udid, ruta);
-                bytes = imagen.length;
-                Evidencias.capturaPng("Comprobante descargado", imagen);
+                imagen = ArchivosDispositivo.leer(udid, ruta);
             } catch (IOException e) {
                 Allure.step("No se pudo copiar el comprobante a la evidencia: " + e.getMessage());
             }
         }
         boolean borrado = ArchivosDispositivo.borrar(udid, ruta);
-        return new ComprobanteDescargado(aviso.orElse(""), ruta, guardado, bytes, borrado);
+        return new ComprobanteDescargado(aviso.orElse(""), ruta, guardado, imagen, borrado);
     }
 
     /**
      * Abre el menu de compartir y lo cierra sin elegir app. El menu muestra contactos y apps del dispositivo: antes de
-     * abrirlo se detiene el video y del menu solo se guardan su encabezado y su vista previa.
+     * abrirlo se detiene el video y del menu solo se guarda una captura recortada hasta la vista previa, con el texto
+     * de su encabezado y de su vista previa.
      */
     public MenuCompartir compartirComprobante() {
         Evidencias.detenerVideo();
@@ -147,6 +157,9 @@ public class CuentasBusiness {
             boolean visible = menu.estaVisible(Config.segundos("espera.segundos"));
             String encabezado = visible ? menu.encabezado() : "";
             String vistaPrevia = visible ? menu.vistaPrevia() : "";
+            if (visible) {
+                Evidencias.capturaPng("Menu de compartir (recortado hasta la vista previa)", menu.capturaVistaPrevia());
+            }
             Evidencias.texto("Menu de compartir", "Encabezado: " + encabezado + "\nVista previa: " + vistaPrevia);
             return new MenuCompartir(visible, encabezado, vistaPrevia, cerrar(menu));
         } catch (RuntimeException e) {
@@ -166,10 +179,10 @@ public class CuentasBusiness {
      * @param aviso    aviso de la app tras descargar; vacio si no aparecio
      * @param ruta     ruta esperada de la imagen en el dispositivo
      * @param guardado la imagen se creo o actualizo tras tocar Descargar
-     * @param bytes    tamano de la imagen copiada a la evidencia
+     * @param imagen   imagen copiada del dispositivo; vacia si no se pudo leer
      * @param borrado  la imagen ya no esta en el dispositivo
      */
-    public record ComprobanteDescargado(String aviso, String ruta, boolean guardado, int bytes, boolean borrado) {
+    public record ComprobanteDescargado(String aviso, String ruta, boolean guardado, byte[] imagen, boolean borrado) {
     }
 
     /** @param cerrado al cancelar el menu se volvio al detalle de la transaccion */

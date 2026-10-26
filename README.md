@@ -88,6 +88,7 @@ Cada fila de la hoja **Control** es una iteración. Las columnas se ubican por n
 | TipoProducto | Solo casos de productos del Home: `AHORRO`, `CORRIENTE`, `PRESTAMO`, `ROTATIVO`, `PRE_APROBADO`. Vacío = el producto del caso; obligatorio en 38709 |
 | Monto | Solo casos de productos del Home: saldo esperado según el backend (p. ej. `22746864.51`). Vacío = solo se valida el formato del monto en la app (`$22.746.864,51`); obligatorio en 38709 |
 | Observaciones | Libre |
+| Cuenta | Solo casos del detalle de cuenta (39566 a 39573): últimos 4 dígitos de la cuenta de ahorros que se abre (p. ej. `3953`; también acepta el número completo). Vacío = la primera cuenta de ahorros del Home. Si se informa, `NumDocumento` debe ser el del cliente de esa cuenta (no `AUTO`); si el Home no la muestra, la fila falla como dato no apto |
 
 Las hojas **Instructivo** y **Casos de Prueba** del mismo archivo documentan su uso. La lista de casos (hoja oculta **Catalogo**) está en orden alfabético.
 

@@ -3,8 +3,8 @@ package com.greensqa.mibanco.atm.screens;
 import java.time.Duration;
 
 /**
- * Menu de compartir del sistema (hoja de Android). Muestra contactos y apps del dispositivo: no se guarda su captura
- * como evidencia, solo su encabezado y su vista previa.
+ * Menu de compartir del sistema (hoja de Android). Muestra contactos y apps del dispositivo: su captura se guarda
+ * recortada hasta la vista previa, junto con el texto de su encabezado y de su vista previa.
  */
 public interface MenuCompartirScreen {
 
@@ -18,6 +18,12 @@ public interface MenuCompartirScreen {
 
     /** Texto de la vista previa del contenido, p. ej. "Comprobante 000000000000". */
     String vistaPrevia();
+
+    /**
+     * Captura de la pantalla recortada debajo de la vista previa: muestra la app, el encabezado y la vista previa del
+     * menu, sin los contactos ni las apps del dispositivo. Vacia si no se pudo tomar.
+     */
+    byte[] capturaVistaPrevia();
 
     /** Cierra el menu sin elegir app (tecla Atras del sistema). */
     void cancelar();

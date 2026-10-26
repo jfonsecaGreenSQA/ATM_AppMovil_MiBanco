@@ -116,6 +116,16 @@ public enum CasoPrueba {
         return deProductos;
     }
 
+    /** Caso que abre el detalle de la cuenta de ahorros: admite la columna Cuenta del control. */
+    public boolean deDetalleCuenta() {
+        return switch (this) {
+            case CUENTAS_DETALLE, CUENTAS_DETALLE_TRANSACCION, CUENTAS_DESCARGAR_COMPROBANTE, CUENTAS_COMPARTIR_COMPROBANTE,
+                    CUENTAS_MOVIMIENTOS_MAXIMO_20, CUENTAS_MOVIMIENTOS_SIN_VER_MAS, CUENTAS_MOVIMIENTOS_SIN_PAGINACION,
+                    CUENTAS_MOVIMIENTOS_ULTIMO_MES -> true;
+            default -> false;
+        };
+    }
+
     /** Caso de saldos (38709, 39565): compara el Monto del control y de cada tarjeta solo valida el formato del saldo. */
     public boolean validaSaldos() {
         return deProductos && producto == null;
