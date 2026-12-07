@@ -91,12 +91,16 @@ public class RegistroBusiness {
 
     /** @return true si la app sale de la creacion de clave y muestra la confirmacion del registro. */
     public boolean crearClaveAceptandoTerminos(String clave) {
-        crearClave.ingresarClave(clave);
-        crearClave.confirmarClave(clave);
-        crearClave.aceptarReglamentoDeUso();
-        crearClave.aceptarTratamientoDeDatos();
+        Runnable diligenciar = () -> {
+            crearClave.ingresarClave(clave);
+            crearClave.confirmarClave(clave);
+            crearClave.aceptarReglamentoDeUso();
+            crearClave.aceptarTratamientoDeDatos();
+        };
+        diligenciar.run();
         Evidencias.captura("Clave y terminos diligenciados");
-        reintento.ejecutar("crear la clave", crearClave::continuar, () -> { },
+        // El aviso de indisponibilidad borra la clave y desmarca los terminos (0.1.10, 07/12/2026): se diligencian de nuevo
+        reintento.ejecutar("crear la clave", crearClave::continuar, diligenciar,
                 () -> exito.estaVisible() || sistema.descartarGuardarClaveSiAparece(), Config.segundos("espera.segundos"));
         return esperarConfirmacion();
     }

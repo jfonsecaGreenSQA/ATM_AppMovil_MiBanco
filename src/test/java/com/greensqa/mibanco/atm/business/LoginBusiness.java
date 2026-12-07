@@ -15,6 +15,9 @@ import io.qameta.allure.Allure;
 /** Tareas de negocio del ingreso a la app con documento y clave. Depende solo de contratos de pantalla. */
 public class LoginBusiness {
 
+    /** Aviso de la app cuando la clave no corresponde al documento. */
+    public static final String DATOS_INCORRECTOS = "Datos incorrectos";
+
     private final BienvenidaScreen bienvenida = Pantallas.bienvenida();
     private final LoginScreen login = Pantallas.login();
     private final HomeScreen home = Pantallas.home();
@@ -39,7 +42,27 @@ public class LoginBusiness {
         // El aviso de indisponibilidad borra la clave: se vuelve a escribir antes de reintentar
         reintento.ejecutar("ingresar", login::ingresar, () -> login.ingresarClave(it.clave()),
                 () -> home.estaVisible() || home.hayAviso() || login.hayAviso(), Config.segundos("espera.carga.app.segundos"));
+        registrarClaveRechazada(it);
         return tipoSeleccionado;
+    }
+
+    /**
+     * Si la app rechaza la clave tomada del listado ("Datos incorrectos"), el cliente queda FALLIDO de inmediato para
+     * que ninguna otra iteracion lo vuelva a tomar: al tercer intento fallido la app bloquea el acceso.
+     */
+    private void registrarClaveRechazada(Iteracion it) {
+        if (!it.claveDelListado() || !login.hayAviso()) {
+            return;
+        }
+        String aviso = login.textoAviso();
+        if (!aviso.startsWith(DATOS_INCORRECTOS)) {
+            return;
+        }
+        PoolClientes.get().actualizar(it.tipoDocumento(), it.numDocumento(), PoolClientes.Estado.FALLIDO, null,
+                it.caso().idAzure(), "Clave del listado rechazada (Datos incorrectos) en " + it.idPrueba()
+                        + "; no reintentar (al tercer intento la app bloquea el acceso). Revisar o recuperar la clave");
+        Allure.step("La app rechazo la clave del listado para " + Enmascarador.documento(it.numDocumento())
+                + ": el cliente queda FALLIDO en el listado");
     }
 
     public boolean homeVisible() {

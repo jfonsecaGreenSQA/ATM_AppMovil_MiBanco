@@ -1,11 +1,14 @@
 package com.greensqa.mibanco.atm.screens.android;
 
 import com.greensqa.mibanco.atm.data.TipoDocumento;
+import com.greensqa.mibanco.atm.evidence.Evidencias;
 import com.greensqa.mibanco.atm.screens.LoginScreen;
 import io.appium.java_client.AppiumBy;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Rectangle;
 
 import java.time.Duration;
+import java.util.Map;
 
 /** Formulario de login (Keycloak). Selectores observados en el page source del Samsung S23 (Android 16). */
 public class LoginAndroid extends PantallaAndroid implements LoginScreen {
@@ -63,8 +66,26 @@ public class LoginAndroid extends PantallaAndroid implements LoginScreen {
 
     @Override
     public void ingresarClave(String clave) {
+        asegurarCampoClaveExpuesto();
         escribir(CLAVE, clave);
         ocultarTeclado(ZONA_SIN_ACCION);
+    }
+
+    /**
+     * Con la app 0.1.10 (emulador, 07/12/2026) Chromium a veces no publica en el arbol de accesibilidad el input de la
+     * clave: su contenedor aparece, pero sin el EditText "password", aunque el campo se ve en pantalla. Tocar el campo
+     * le da el foco y el WebView lo publica. Se toca debajo del numero de documento (el contenedor de la clave esta a
+     * 1,24 veces la altura del campo de numero, medido en el arbol de UI) y queda registrado en la evidencia.
+     */
+    private void asegurarCampoClaveExpuesto() {
+        if (visibleEn(CLAVE, Duration.ofSeconds(5))) {
+            return;
+        }
+        Rectangle numero = esperarVisible(NUMERO_DOCUMENTO).getRect();
+        driver().executeScript("mobile: clickGesture", Map.of(
+                "x", numero.x + numero.width / 2, "y", numero.y + numero.height / 2 + (int) (numero.height * 1.24)));
+        Evidencias.texto("Campo de clave no expuesto",
+                "El input 'password' no estaba en el arbol de accesibilidad; se toco su posicion para darle el foco");
     }
 
     @Override

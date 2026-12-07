@@ -22,9 +22,6 @@ import java.util.stream.Collectors;
  */
 public class ProductosHomeBusiness {
 
-    /** Aviso de la app cuando la clave no corresponde al documento. */
-    private static final String DATOS_INCORRECTOS = "Datos incorrectos";
-
     private final HomeScreen home = Pantallas.home();
     private final LoginBusiness login = new LoginBusiness();
     private final InicioAppBusiness inicio = new InicioAppBusiness();
@@ -50,15 +47,11 @@ public class ProductosHomeBusiness {
             login.iniciarSesion(it);
             if (!login.homeVisible()) {
                 String aviso = login.avisoTrasIngresar();
-                if (!aviso.startsWith(DATOS_INCORRECTOS)) {
+                if (!aviso.startsWith(LoginBusiness.DATOS_INCORRECTOS)) {
                     return false;
                 }
-                // Clave del listado desactualizada: no se reintenta (al tercer intento la app bloquea el acceso)
-                PoolClientes.get().actualizar(it.tipoDocumento(), cliente.numero(), PoolClientes.Estado.FALLIDO, null,
-                        it.caso().idAzure(), "Clave del listado rechazada (Datos incorrectos) al buscar " + producto
-                                + "; revisar o recuperar la clave");
-                Allure.step("La app rechazo la clave del listado para " + Enmascarador.documento(cliente.numero())
-                        + ": el cliente queda FALLIDO en el listado y se prueba con otro");
+                // Clave del listado desactualizada: LoginBusiness ya dejo al cliente FALLIDO; se prueba con otro
+                Allure.step("Se prueba con otro cliente del listado para " + producto.descripcion());
                 inicio.irABienvenida();
                 continue;
             }

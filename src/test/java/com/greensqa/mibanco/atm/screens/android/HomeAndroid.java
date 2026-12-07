@@ -1,5 +1,6 @@
 package com.greensqa.mibanco.atm.screens.android;
 
+import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 import com.greensqa.mibanco.atm.screens.HomeScreen;
 import com.greensqa.mibanco.atm.screens.ObservacionCarga;
@@ -45,9 +46,13 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
     /** content-desc de una tarjeta: "Préstamos $71.454.146,91 Cuota vencio 1 Jun" = antes del monto, monto, estado. */
     private static final Pattern TARJETA_DESC = Pattern.compile("^(.*?)\\s*(\\$[\\d.]+(?:,\\d+)?)\\s*(.*)$");
     private static final By CAMPANAS_TITULO = rid("campaigns-heading");
-    /** Banner de cada campana: "Ver campaña (se abre en una nueva pestaña): Promo 2" (observado el 15/10/2026). */
+    /**
+     * Banner de cada campana. Hasta la app 0.1.2: "Ver campaña (se abre en una nueva pestaña): Promo 2" (15/10/2026);
+     * desde la 0.1.10: "Promo 2 (se abre en una nueva pestaña)" (07/12/2026). Se aceptan los dos formatos.
+     */
     private static final String VER_CAMPANA = "Ver campaña";
-    private static final By BANNER_CAMPANA = uiSelector("new UiSelector().descriptionStartsWith(\"" + VER_CAMPANA + "\")");
+    private static final String NUEVA_PESTANA = "(se abre en una nueva pestaña)";
+    private static final By ENLACE_NUEVA_PESTANA = uiSelector("new UiSelector().descriptionContains(\"" + NUEVA_PESTANA + "\")");
     /** Puntos de paginacion de un carrusel (cuentas o campanas); el de la diapositiva visible esta seleccionado. */
     private static final Pattern PAGINA_CARRUSEL = Pattern.compile("^Go to slide (\\d+)$");
     private static final String BANNER_PRE_APROBADO = "Tienes un crédito pre-aprobado";
@@ -225,7 +230,7 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
     @Override
     public Campanas siguienteCampana() {
         Campanas antes = leerCampanas(driver().getPageSource());
-        Rectangle banner = esperarVisible(BANNER_CAMPANA).getRect();
+        Rectangle banner = bannerCampana().getRect();
         driver().executeScript("mobile: swipeGesture", Map.of("left", banner.x + banner.width / 8, "top", banner.y + banner.height / 4,
                 "width", banner.width * 3 / 4, "height", banner.height / 2, "direction", "left", "percent", 0.75));
         try {
@@ -234,6 +239,23 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
             // Sin otra campana el carrusel no cambia: se devuelve lo que muestra
         }
         return leerCampanas(driver().getPageSource());
+    }
+
+    /** Nombre de la campana en el content-desc del banner, en cualquiera de los dos formatos; vacio si no es un banner. */
+    private static String nombreCampana(String desc) {
+        if (desc.startsWith(VER_CAMPANA)) {
+            return desc.substring(desc.lastIndexOf(':') + 1).trim();
+        }
+        return desc.endsWith(NUEVA_PESTANA) ? desc.substring(0, desc.length() - NUEVA_PESTANA.length()).trim() : "";
+    }
+
+    /** Banner visible debajo del titulo "Exclusivo para ti" (los accesos superiores tambien abren una pestaña nueva). */
+    private WebElement bannerCampana() {
+        int tituloY = esperarVisible(CAMPANAS_TITULO).getRect().y;
+        return new WebDriverWait(driver(), Config.segundos("espera.segundos"))
+                .until(d -> d.findElements(ENLACE_NUEVA_PESTANA).stream()
+                        .filter(e -> e.getRect().y > tituloY && !nombreCampana(e.getAttribute("content-desc")).isEmpty())
+                        .findFirst().orElse(null));
     }
 
     private static Campanas leerCampanas(String fuente) {
@@ -249,8 +271,8 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
                 continue;
             }
             String desc = e.getAttribute("content-desc");
-            if (campana.isEmpty() && desc.startsWith(VER_CAMPANA)) {
-                campana = desc.substring(desc.lastIndexOf(':') + 1).trim();
+            if (campana.isEmpty()) {
+                campana = nombreCampana(desc);
             }
             Matcher pagina = PAGINA_CARRUSEL.matcher(desc);
             if (pagina.matches()) {

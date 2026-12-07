@@ -32,6 +32,7 @@ public class Iteracion {
     private boolean reservaDeRegistrado;
     private String clave;
     private String origenClave = "";
+    private boolean claveDelListado;
     private String otp;
     private TipoProducto tipoProducto;
     private BigDecimal montoEsperado;
@@ -140,6 +141,7 @@ public class Iteracion {
     public void usarClienteRegistrado(String numero, String clave) {
         this.numDocumento = numero;
         this.clave = clave;
+        this.claveDelListado = true;
     }
 
     /** Cliente registrado tomado del listado para recuperar su clave; su clave (la nueva) es la de la iteracion. */
@@ -209,6 +211,8 @@ public class Iteracion {
     public String idPrueba() { return idPrueba; }
     public TipoDocumento tipoDocumento() { return tipoDocumento; }
     public boolean documentoAutomatico() { return documentoAutomatico; }
+    /** La clave de ingreso se tomo del listado de clientes (no del control). */
+    public boolean claveDelListado() { return claveDelListado; }
     public String numDocumento() { return numDocumento; }
     public boolean documentoReservado() { return documentoReservado; }
     public boolean reservaDeRegistrado() { return reservaDeRegistrado; }

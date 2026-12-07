@@ -60,7 +60,10 @@ public class CrearClaveAndroid extends PantallaAndroid implements CrearClaveScre
      */
     private void marcarCasilla(By casilla, By texto) {
         if (!driver().findElements(casilla).isEmpty()) {
-            tocarCasilla(casilla);
+            // Al reintentar tras un aviso la casilla puede seguir marcada: tocarla de nuevo la desmarcaria
+            if (!"true".equals(driver().findElement(casilla).getAttribute("checked"))) {
+                tocarCasilla(casilla);
+            }
             return;
         }
         Rectangle r = asegurarEnPantalla(texto).getRect();

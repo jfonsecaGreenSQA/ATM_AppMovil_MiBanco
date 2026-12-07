@@ -36,7 +36,9 @@ El detalle de qué casos se agrupan en un mismo escenario está en [Casos de Pru
 | Allure | 2.29.0 (se descarga solo en `herramientas/`) |
 | Apache POI | 5.3.0 (lectura y escritura de Excel) |
 
-La app es híbrida: Capacitor (WebView) que carga la interfaz desde Modyo (ambiente *certification*). Los `id` del HTML se exponen como `resource-id` en UiAutomator2 y así se ubican los elementos.
+La app es híbrida: Capacitor (WebView) que carga la interfaz desde Modyo (ambiente *certification*, `https://portal.mibanco.com.co/certification-app`). Los `id` del HTML se exponen como `resource-id` en UiAutomator2 y así se ubican los elementos.
+
+Versión vigente: **APK 0.1.10 debug** (04/12/2026), paquete `co.com.mibanco.app.qa` (propiedad `app.package`). Debe ser el APK **debug**: el de release no es debuggable y su WebView no se puede leer por DevTools (caso 38698).
 
 ## Prerrequisitos
 
@@ -51,7 +53,7 @@ La opción **6** del menú verifica todo lo anterior y descarga Allure y las dep
 
 | Archivo | Dónde va | Cómo se obtiene |
 |---|---|---|
-| APK de la app (`*.apk`) | Raíz del proyecto | Es confidencial; solicitarlo al líder QA. El menú lo instala si el dispositivo no tiene la app |
+| APK de la app (`*debug*.apk`) | Raíz del proyecto | Es confidencial; solicitarlo al líder QA (versión **debug**). El menú toma el paquete de `ambiente.properties`, instala el `*debug*.apk` más reciente si el dispositivo no tiene la app y avisa si la app instalada no es debuggable |
 | Sábana de cartera y `pool_clientes.xlsx` | `datos/` | Contienen datos reales de clientes; solicitarlos al líder QA. No se publican ni se comparten fuera del proyecto |
 | Logos del reporte | `config/branding/` | Ver `config/branding/LEEME.txt` |
 
@@ -114,7 +116,7 @@ La recuperación de clave (`AUTO`) toma el mismo cliente REGISTRADO que el login
 
 ### Productos del Home (columna `PRODUCTOS_HOME`)
 
-No todos los clientes tienen todos los productos. Cada vez que un cliente entra al Home (login, casos del Home o de productos), la automatización guarda en `PRODUCTOS_HOME` los productos que mostró (`AHORRO,PRESTAMO,ROTATIVO,PRE_APROBADO`, o `NINGUNO`). En los casos de productos con `AUTO` se toma primero un cliente que ya mostró el producto y luego los que aún no se han revisado, hasta `productos.max.clientes` (3). Si la app rechaza la clave de un candidato ("Datos incorrectos"), queda FALLIDO y se prueba con otro, sin llegar al tercer intento que bloquea el acceso. Si ninguno tiene el producto, la fila falla con "Dato no apto".
+No todos los clientes tienen todos los productos. Cada vez que un cliente entra al Home (login, casos del Home o de productos), la automatización guarda en `PRODUCTOS_HOME` los productos que mostró (`AHORRO,PRESTAMO,ROTATIVO,PRE_APROBADO`, o `NINGUNO`). En los casos de productos con `AUTO` se toma primero un cliente que ya mostró el producto y luego los que aún no se han revisado, hasta `productos.max.clientes` (3). Si la app rechaza la clave de un candidato ("Datos incorrectos"), queda FALLIDO (como en cualquier ingreso) y se prueba con otro, sin llegar al tercer intento que bloquea el acceso. Si ninguno tiene el producto, la fila falla con "Dato no apto".
 
 ### Casos de SMS
 
@@ -197,7 +199,9 @@ La metodología completa (etapas, puertas de confirmación, etiquetas de evidenc
 | Todo responde "Validación fallida" | Sistema caído o conexión fuera de Colombia | Esperar, o conectar el equipo o celular por VPN a Colombia |
 | Falla un paso porque la app quedó en otra pantalla (p. ej. "Iniciar sesión" no aparece y la app ya está en el login) | Alguien tocó el celular durante la ejecución (observado el 12/10 en el S23: el logcat registró un toque que no hizo la automatización) | No usar el dispositivo mientras corre. Para confirmarlo, buscar `ViewPostIme pointer` en el logcat de la evidencia y compararlo con los tiempos de los pasos en Allure |
 | El 38698 no ve el skeleton | Con UiAutomator cada consulta tarda 1-5 s durante la carga y el skeleton dura ~4 s | Se lee la página por DevTools del WebView (requiere APK debuggable) |
-| "Datos incorrectos" al ingresar | La clave guardada en el listado ya no corresponde (p. ej. se cambió fuera de la automatización) | El cliente queda FALLIDO. No reintentar a mano más de una vez: al tercer intento la app bloquea el acceso |
+| "Datos incorrectos" al ingresar | La clave guardada en el listado ya no corresponde (p. ej. se cambió fuera de la automatización) | En cualquier ingreso (login, Home, productos, cuentas) el cliente queda FALLIDO en el listado apenas la app rechaza la clave, para que otra iteración no lo vuelva a tomar. No reintentar a mano más de una vez: al tercer intento la app bloquea el acceso |
+| No encuentra el campo de la clave (`resource-id="password"`) aunque se ve en pantalla | Con la app 0.1.10, Chromium a veces no publica ese input en el árbol de accesibilidad (observado el 07/12 en el emulador) | Si no aparece en 5 s, `LoginAndroid` toca su posición para darle el foco y queda la evidencia "Campo de clave no expuesto" |
+| La lectura por DevTools (38698) no encuentra el WebView | La app instalada es el APK de release (no debuggable) | Instalar el APK debug; la opción 2/3 del menú avisa si la app no es debuggable |
 | "Sesión activa" al ingresar | Una sesión anterior del mismo cliente quedó abierta (p. ej. una exploración manual sin cerrar sesión) | Esperar a que venza o usar otro cliente; cerrar siempre sesión al explorar |
 | La ejecución falla con "instrumentation process is not running" | Otra sesión de Appium contra el mismo dispositivo (p. ej. Appium Inspector) venció y Appium detuvo el servidor UiAutomator2 | No abrir otras sesiones de Appium mientras corre la automatización |
 | Recuperación de clave: el cliente queda FALLIDO con "Posible cambio de clave" | La iteración falló después de enviar el OTP y no se sabe qué clave quedó | Entrar con la clave del listado; si no funciona, recuperarla a mano y actualizar CLAVE y ESTADO_REGISTRO = REGISTRADO |

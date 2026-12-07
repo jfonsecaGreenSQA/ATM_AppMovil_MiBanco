@@ -14,7 +14,10 @@ set "EMULATOR=%ANDROID_SDK%\emulator\emulator.exe"
 rem Ultimo emulador usado en este equipo (cada maquina tiene los suyos; no se versiona)
 set "ARCHIVO_AVD=config\emulador_actual.txt"
 set "APPIUM_URL=http://127.0.0.1:4723"
-set "APP_PAQUETE=co.com.mibanco.app"
+rem Paquete de la app: se toma de ambiente.properties (unica fuente)
+set "APP_PAQUETE="
+for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"app.package=" "src\test\resources\config\ambiente.properties"') do set "APP_PAQUETE=%%b"
+if not defined APP_PAQUETE set "APP_PAQUETE=co.com.mibanco.app.qa"
 set "CONTROL=control\Control_Ejecucion.xlsx"
 set "ARCHIVO_DISPOSITIVO=config\dispositivo_actual.txt"
 set "ALLURE_DIR=herramientas\allure-2.29.0"
@@ -224,15 +227,20 @@ echo Dispositivo seleccionado: !SERIAL!
 exit /b
 
 :verificar_app
-"%ADB%" -s %1 shell pm list packages %APP_PAQUETE% | findstr /c:"%APP_PAQUETE%" >nul
+rem "pm path" responde solo con el paquete exacto ("pm list packages" filtra por prefijo: co.com.mibanco.app tambien
+rem encuentra co.com.mibanco.app.qa)
+"%ADB%" -s %1 shell pm path %APP_PAQUETE% 2>nul | findstr /b /c:"package:" >nul
 if not errorlevel 1 (
-    echo App Mi Banco instalada en %1.
+    echo App Mi Banco ^(%APP_PAQUETE%^) instalada en %1.
+    call :verificar_debuggable %1
     exit /b
 )
-echo La app Mi Banco NO esta instalada en %1.
+echo La app Mi Banco ^(%APP_PAQUETE%^) NO esta instalada en %1.
+rem Se prefiere el APK debug mas reciente (raiz del proyecto y luego app\); si no hay, el APK mas reciente
 set "APK="
-for %%f in (*.apk) do set "APK=%%f"
-rem La version vigente se deja en app\; se toma la mas reciente
+for /f "delims=" %%f in ('dir /b /o-d "*debug*.apk" 2^>nul') do if not defined APK set "APK=%%f"
+for /f "delims=" %%f in ('dir /b /o-d "app\*debug*.apk" 2^>nul') do if not defined APK set "APK=app\%%f"
+for /f "delims=" %%f in ('dir /b /o-d "*.apk" 2^>nul') do if not defined APK set "APK=%%f"
 for /f "delims=" %%f in ('dir /b /o-d "app\*.apk" 2^>nul') do if not defined APK set "APK=app\%%f"
 if not defined APK (
     echo No hay un APK en la carpeta del proyecto ni en app\ para instalar.
@@ -240,7 +248,18 @@ if not defined APK (
 )
 set "RESP="
 set /p "RESP=Desea instalar !APK! ? (S/N): "
-if /i "!RESP!"=="S" "%ADB%" -s %1 install -r "!APK!"
+if /i "!RESP!"=="S" (
+    "%ADB%" -s %1 install -r "!APK!"
+    call :verificar_debuggable %1
+)
+exit /b
+
+:verificar_debuggable
+rem La lectura del WebView por DevTools (caso 38698) exige una app debuggable
+"%ADB%" -s %1 shell dumpsys package %APP_PAQUETE% 2>nul | findstr /c:"DEBUGGABLE" >nul
+if errorlevel 1 (
+    echo AVISO: la app instalada NO es debuggable. Instale el APK debug: el caso 38698 no podra leer el WebView.
+)
 exit /b
 
 :iniciar_appium
