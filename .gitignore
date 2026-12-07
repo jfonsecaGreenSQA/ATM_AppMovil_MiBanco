@@ -13,6 +13,8 @@ config/dispositivo_actual.txt
 config/emulador_actual.txt
 # Binario confidencial de la app
 *.apk
+*.ipa
+*.app
 # Temporales de Excel
 ~$*.xlsx
 # Resultados sueltos de Allure (cada ejecucion guarda los suyos en ejecuciones/)
