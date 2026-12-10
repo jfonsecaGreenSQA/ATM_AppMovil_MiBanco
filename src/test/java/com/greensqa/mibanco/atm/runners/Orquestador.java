@@ -40,6 +40,8 @@ public final class Orquestador {
         Files.createDirectories(evidencias);
         System.setProperty("allure.results.directory", resultados.toString());
         System.setProperty("cucumber.publish.quiet", "true");
+        // iOS en BrowserStack: las iteraciones de esta ejecucion quedan en un mismo build del dashboard
+        System.setProperty("browserstack.build", "Ejecucion " + ejecucion.getFileName());
         ReporteAllure.prepararHistorial(ejecuciones, ejecucion, resultados);
 
         Path control = Config.ruta("ruta.control");

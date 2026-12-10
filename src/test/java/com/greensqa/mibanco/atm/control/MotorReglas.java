@@ -1,5 +1,6 @@
 package com.greensqa.mibanco.atm.control;
 
+import com.greensqa.mibanco.atm.driver.DriverManager;
 import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.data.GeneradorClave;
 import com.greensqa.mibanco.atm.data.Montos;
@@ -48,6 +49,9 @@ public class MotorReglas {
             }
             caso.ifPresent(c -> {
                 it.identificarCaso(c);
+                if (DriverManager.esIOS() && !c.disponibleEnIOS()) {
+                    errores.add("Caso aun no disponible en iOS (sin Page Objects de sus pantallas); ejecutelo en Android");
+                }
                 switch (c) {
                     case REGISTRO_EXITOSO_CC, REGISTRO_EXITOSO_CE, SMS_REGISTRO_EXITOSO_CC, SMS_REGISTRO_EXITOSO_CE -> reglasRegistroExitoso(fila, it, errores);
                     case LOGIN_EXITOSO_CC, LOGIN_EXITOSO_CE, HOME_SALUDO, HOME_ULTIMO_INGRESO, HOME_ACCESO_BREB, HOME_ACCESO_CREDITO,

@@ -1,8 +1,10 @@
 package com.greensqa.mibanco.atm.evidence;
 
+import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.context.ContextoIteracion;
 import com.greensqa.mibanco.atm.data.Enmascarador;
 import com.greensqa.mibanco.atm.driver.Adb;
+import com.greensqa.mibanco.atm.driver.BrowserStack;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 import io.appium.java_client.android.AndroidStartScreenRecordingOptions;
 import io.qameta.allure.Allure;
@@ -71,10 +73,14 @@ public final class Evidencias {
         adjuntar(nombre, "text/plain", "txt", contenido.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** En iOS no se graba desde Appium: BrowserStack graba toda la sesion (ver {@link #sesionBrowserStack()}). */
     public static void iniciarVideo() {
+        if (DriverManager.esIOS()) {
+            return;
+        }
         grabando = true;
         try {
-            DriverManager.driver().startRecordingScreen(new AndroidStartScreenRecordingOptions()
+            DriverManager.android().startRecordingScreen(new AndroidStartScreenRecordingOptions()
                     .withTimeLimit(Duration.ofMinutes(3)));
         } catch (RuntimeException e) {
             aviso("video", "inicio", e);
@@ -88,7 +94,7 @@ public final class Evidencias {
         }
         grabando = false;
         try {
-            String base64 = DriverManager.driver().stopRecordingScreen();
+            String base64 = DriverManager.android().stopRecordingScreen();
             if (base64 != null && !base64.isBlank()) {
                 adjuntar("Video de la iteracion", "video/mp4", "mp4", Base64.getMimeDecoder().decode(base64));
             }
@@ -98,10 +104,16 @@ public final class Evidencias {
     }
 
     public static void limpiarLogcat(String udid) {
+        if (DriverManager.esIOS()) {
+            return;
+        }
         adb(udid, "logcat", "-c");
     }
 
     public static void logcat(String udid) {
+        if (DriverManager.esIOS()) {
+            return;
+        }
         String log = adb(udid, "logcat", "-d", "-v", "time");
         if (!log.isBlank()) {
             texto("Logcat del dispositivo", Enmascarador.texto(log, ContextoIteracion.actual().valoresSensibles()));
@@ -109,6 +121,9 @@ public final class Evidencias {
     }
 
     public static String versionApp(String udid, String paquete) {
+        if (DriverManager.esIOS()) {
+            return Config.get("browserstack.app.version");
+        }
         return adb(udid, "shell", "dumpsys", "package", paquete).lines().map(String::trim)
                 .filter(l -> l.startsWith("versionName=")).findFirst()
                 .map(l -> l.substring("versionName=".length())).orElse("");
@@ -116,7 +131,8 @@ public final class Evidencias {
 
     /** Requiere iniciar Appium con --allow-insecure "*:get_server_logs" (lo hace el menu .bat). */
     public static void logServidorAppium() {
-        if (!DriverManager.activo()) {
+        // En BrowserStack el log de Appium queda en el dashboard de la sesion (enlace en la evidencia)
+        if (!DriverManager.activo() || DriverManager.esIOS()) {
             return;
         }
         try {
@@ -126,6 +142,26 @@ public final class Evidencias {
         } catch (RuntimeException e) {
             aviso("log Appium", "servidor", e);
         }
+    }
+
+    /**
+     * iOS: enlaces de la sesion en BrowserStack (video completo, logs del dispositivo y de Appium). Se llama con la
+     * sesion abierta; el video queda disponible al cerrarla.
+     */
+    public static void sesionBrowserStack() {
+        if (!DriverManager.activo() || !DriverManager.esIOS()) {
+            return;
+        }
+        String id = DriverManager.idSesion();
+        String contenido = BrowserStack.detalleSesion(id).map(s -> "Sesion: " + id
+                + System.lineSeparator() + "Dispositivo: " + texto(s, "device") + " (iOS " + texto(s, "os_version") + ")"
+                + System.lineSeparator() + "Dashboard publico (video, logs del dispositivo y de Appium): " + texto(s, "public_url")
+                + System.lineSeparator() + "Video: " + texto(s, "video_url")).orElse("Sesion: " + id + " (no se pudo consultar el detalle en BrowserStack)");
+        texto("Sesion en BrowserStack", contenido);
+    }
+
+    private static String texto(com.google.gson.JsonObject o, String campo) {
+        return o.has(campo) && !o.get(campo).isJsonNull() ? o.get(campo).getAsString() : "";
     }
 
     private static void adjuntar(String nombre, String tipo, String extension, byte[] contenido) {

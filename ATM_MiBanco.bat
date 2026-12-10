@@ -22,6 +22,9 @@ set "CONTROL=control\Control_Ejecucion.xlsx"
 set "ARCHIVO_DISPOSITIVO=config\dispositivo_actual.txt"
 set "ALLURE_DIR=herramientas\allure-2.29.0"
 set "MAVEN_OPTS=-Xmx2g -Dfile.encoding=UTF-8"
+rem iOS en BrowserStack: IPA subido (nombre del archivo, para el reporte) y custom_id con que se sube
+set "ARCHIVO_IPA_BS=configrowserstack_ipa.txt"
+set "BS_CUSTOM_ID=MiBancoQA_iOS"
 rem Si el PATH trae %MAVEN_HOME%\bin sin expandir, cmd no encuentra mvn: se agrega explicitamente
 where mvn >nul 2>&1 || if defined MAVEN_HOME if exist "%MAVEN_HOME%\bin\mvn.cmd" set "PATH=%MAVEN_HOME%\bin;%PATH%"
 
@@ -34,6 +37,8 @@ if not "%~1"=="" (
     if "%~1"=="4" call :ejecutar
     if "%~1"=="5" call :consultar_reporte
     if "%~1"=="6" call :prerrequisitos
+    if "%~1"=="7" call :subir_ipa
+    if "%~1"=="8" call :ejecutar_ios
     exit /b
 )
 
@@ -51,6 +56,9 @@ echo   3. Inicializar solo Appium y reconocer dispositivo conectado
 echo   4. Ejecutar pruebas
 echo   5. Consultar reporte
 echo   6. Verificar prerrequisitos
+echo   ------------------- iOS (BrowserStack) -------------------------
+echo   7. Subir IPA a BrowserStack
+echo   8. Ejecutar pruebas en iOS (BrowserStack)
 echo   0. Salir
 echo ------------------------------------------------------------------
 set "OPCION="
@@ -61,6 +69,8 @@ if "%OPCION%"=="3" call :solo_appium & goto menu
 if "%OPCION%"=="4" call :ejecutar & goto menu
 if "%OPCION%"=="5" call :consultar_reporte & goto menu
 if "%OPCION%"=="6" call :prerrequisitos & goto menu
+if "%OPCION%"=="7" call :subir_ipa & goto menu
+if "%OPCION%"=="8" call :ejecutar_ios & goto menu
 if "%OPCION%"=="0" exit /b 0
 goto menu
 
@@ -415,7 +425,95 @@ if exist "%ALLURE_DIR%\bin\allure.bat" (
 )
 if exist "%CONTROL%" (echo   [OK]    Archivo de control) else (echo   [FALTA] %CONTROL%)
 if exist "datos\pool_clientes.xlsx" (echo   [OK]    Listado de clientes) else (echo   [FALTA] datos\pool_clientes.xlsx)
+call :credenciales_browserstack
+if defined BROWSERSTACK_ACCESS_KEY (echo   [OK]    Credenciales de BrowserStack ^(variables de entorno^)) else (echo   [FALTA] Variables BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY ^(solo iOS^))
+if exist "%ARCHIVO_IPA_BS%" (
+    set /p IPA_BS=<"%ARCHIVO_IPA_BS%"
+    echo   [OK]    IPA subido a BrowserStack: !IPA_BS!
+) else (
+    echo   [FALTA] IPA en BrowserStack ^(opcion 7, solo iOS^)
+)
 pause
+exit /b
+
+rem ================== 7. Subir IPA a BrowserStack ==================
+:subir_ipa
+call :credenciales_browserstack
+if not defined BROWSERSTACK_ACCESS_KEY (
+    echo Faltan las variables de entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY del usuario de Windows.
+    echo Configurelas una vez ^(Panel de control ^> Variables de entorno^); nunca en el repositorio.
+    pause
+    exit /b
+)
+rem IPA mas reciente de la raiz del proyecto (los binarios no se versionan)
+set "IPA="
+for /f "delims=" %%f in ('dir /b /o-d "*.ipa" 2^>nul') do if not defined IPA set "IPA=%%f"
+if not defined IPA (
+    echo No hay ningun archivo .ipa en la carpeta del proyecto. Copie alli el IPA de QA entregado por Desarrollo.
+    pause
+    exit /b
+)
+echo IPA mas reciente: !IPA!
+set "RESP="
+set /p "RESP=Desea subirlo a BrowserStack como %BS_CUSTOM_ID%? (S/N): "
+if /i not "!RESP!"=="S" exit /b
+echo Subiendo !IPA! ... ^(puede tardar unos minutos^)
+curl -s -u "%BROWSERSTACK_USERNAME%:%BROWSERSTACK_ACCESS_KEY%" -X POST "https://api-cloud.browserstack.com/app-automate/upload" -F "file=@!IPA!" -F "custom_id=%BS_CUSTOM_ID%" -o "%TEMP%s_subida.json"
+findstr /c:"app_url" "%TEMP%s_subida.json" >nul
+if errorlevel 1 (
+    echo No se pudo subir el IPA. Respuesta de BrowserStack:
+    type "%TEMP%s_subida.json"
+    echo.
+) else (
+    (echo !IPA!)>"%ARCHIVO_IPA_BS%"
+    echo IPA subido. Las ejecuciones iOS usaran !IPA! ^(custom_id %BS_CUSTOM_ID%^).
+)
+del "%TEMP%s_subida.json" >nul 2>&1
+pause
+exit /b
+
+rem ================== 8. Ejecutar en iOS (BrowserStack) ==================
+:ejecutar_ios
+call :credenciales_browserstack
+if not defined BROWSERSTACK_ACCESS_KEY (
+    echo Faltan las variables de entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY ^(ver opcion 6^).
+    pause
+    exit /b
+)
+if not exist "%ARCHIVO_IPA_BS%" (
+    echo Primero suba el IPA a BrowserStack ^(opcion 7^).
+    pause
+    exit /b
+)
+set /p IPA_BS=<"%ARCHIVO_IPA_BS%"
+echo IPA en BrowserStack: !IPA_BS!
+echo Casos disponibles en iOS: login, encabezado, accesos, menu, banner y productos del Home.
+echo Los demas casos marcados con SI quedan NO EJECUTADA con el motivo en el control de resultados.
+echo Recuerde: guarde y cierre el archivo de control y el listado de clientes antes de continuar.
+pause
+echo Ejecutando pruebas en iOS ^(BrowserStack^) ...
+call mvn -q -B -Dplataforma=ios "-Dbrowserstack.app.version=!IPA_BS!" clean test-compile exec:java
+if errorlevel 2 (
+    echo.
+    echo *** EJECUCION DETENIDA POR INDISPONIBILIDAD DEL SISTEMA ***
+    echo Las filas no ejecutadas quedaron PENDIENTE. Vuelva a ejecutar en otra oportunidad.
+)
+echo.
+echo Video y logs de cada iteracion: enlace "Sesion en BrowserStack" en la evidencia.
+call :ultima_ejecucion
+if defined ULTIMA (
+    set "RESP="
+    set /p "RESP=Desea abrir el reporte de esta ejecucion? (S/N): "
+    if /i "!RESP!"=="S" call :abrir_reporte "!ULTIMA!"
+)
+pause
+exit /b
+
+rem Las variables de usuario creadas despues de abrir la consola no llegan al proceso: se leen del registro
+:credenciales_browserstack
+if not defined BROWSERSTACK_USERNAME for /f "delims=" %%v in ('powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('BROWSERSTACK_USERNAME','User')" 2^>nul') do set "BROWSERSTACK_USERNAME=%%v"
+if not defined BROWSERSTACK_ACCESS_KEY for /f "delims=" %%v in ('powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('BROWSERSTACK_ACCESS_KEY','User')" 2^>nul') do set "BROWSERSTACK_ACCESS_KEY=%%v"
+if not defined BROWSERSTACK_USERNAME set "BROWSERSTACK_ACCESS_KEY="
 exit /b
 
 :verificar_comando

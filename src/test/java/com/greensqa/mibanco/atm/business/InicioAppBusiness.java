@@ -22,7 +22,9 @@ public class InicioAppBusiness {
         } else {
             Allure.step("La app no estaba en primer plano: se abrio");
         }
-        if (bienvenida.estaVisible(enPrimerPlano ? Config.segundos("espera.pantalla.actual.segundos") : carga)) {
+        // En iOS (BrowserStack) cada sesion instala y abre la app: esta en primer plano pero aun cargando el WebView
+        boolean recienAbierta = !enPrimerPlano || DriverManager.esIOS();
+        if (bienvenida.estaVisible(recienAbierta ? carga : Config.segundos("espera.pantalla.actual.segundos"))) {
             return true;
         }
         Allure.step("La app no estaba en la bienvenida: se reinicia la app");

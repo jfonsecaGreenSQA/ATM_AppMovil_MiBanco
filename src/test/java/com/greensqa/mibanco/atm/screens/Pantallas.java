@@ -18,83 +18,102 @@ import com.greensqa.mibanco.atm.screens.android.RecuperarClaveAndroid;
 import com.greensqa.mibanco.atm.screens.android.RegistroDocumentoAndroid;
 import com.greensqa.mibanco.atm.screens.android.RegistroExitosoAndroid;
 
+import com.greensqa.mibanco.atm.screens.ios.BienvenidaIOS;
+import com.greensqa.mibanco.atm.screens.ios.DialogosSistemaIOS;
+import com.greensqa.mibanco.atm.screens.ios.HomeIOS;
+import com.greensqa.mibanco.atm.screens.ios.IndisponibilidadIOS;
+import com.greensqa.mibanco.atm.screens.ios.LoginIOS;
+import com.greensqa.mibanco.atm.screens.ios.MenuMasIOS;
+import com.greensqa.mibanco.atm.driver.DriverManager;
+
 import java.util.function.Supplier;
 
-/** Unico punto donde se elige la implementacion por plataforma (propiedad "plataforma"). */
+/** Unico punto donde se elige la implementacion por plataforma (propiedad "plataforma": android o ios). */
 public final class Pantallas {
 
     private Pantallas() {
     }
 
     public static BienvenidaScreen bienvenida() {
-        return android(BienvenidaAndroid::new);
+        return plataforma(BienvenidaAndroid::new, BienvenidaIOS::new);
     }
 
     public static RegistroDocumentoScreen registroDocumento() {
-        return android(RegistroDocumentoAndroid::new);
+        return plataforma(RegistroDocumentoAndroid::new, null);
     }
 
     public static OtpScreen otp() {
-        return android(OtpAndroid::new);
+        return plataforma(OtpAndroid::new, null);
     }
 
     public static CrearClaveScreen crearClave() {
-        return android(CrearClaveAndroid::new);
+        return plataforma(CrearClaveAndroid::new, null);
     }
 
     public static RegistroExitosoScreen registroExitoso() {
-        return android(RegistroExitosoAndroid::new);
+        return plataforma(RegistroExitosoAndroid::new, null);
     }
 
     public static DialogosSistemaScreen dialogosSistema() {
-        return android(DialogosSistemaAndroid::new);
+        return plataforma(DialogosSistemaAndroid::new, DialogosSistemaIOS::new);
     }
 
     public static IndisponibilidadScreen indisponibilidad() {
-        return android(IndisponibilidadAndroid::new);
+        return plataforma(IndisponibilidadAndroid::new, IndisponibilidadIOS::new);
     }
 
     public static LoginScreen login() {
-        return android(LoginAndroid::new);
+        return plataforma(LoginAndroid::new, LoginIOS::new);
     }
 
     public static HomeScreen home() {
-        return android(HomeAndroid::new);
+        return plataforma(HomeAndroid::new, HomeIOS::new);
     }
 
     public static DetalleCuentaScreen detalleCuenta() {
-        return android(DetalleCuentaAndroid::new);
+        return plataforma(DetalleCuentaAndroid::new, null);
     }
 
     public static DetalleTransaccionScreen detalleTransaccion() {
-        return android(DetalleTransaccionAndroid::new);
+        return plataforma(DetalleTransaccionAndroid::new, null);
     }
 
     public static MenuCompartirScreen menuCompartir() {
-        return android(MenuCompartirAndroid::new);
+        return plataforma(MenuCompartirAndroid::new, null);
     }
 
     public static MenuMasScreen menuMas() {
-        return android(MenuMasAndroid::new);
+        return plataforma(MenuMasAndroid::new, MenuMasIOS::new);
     }
 
     public static BandejaSmsScreen bandejaSms() {
-        return android(BandejaSmsAndroid::new);
+        return plataforma(BandejaSmsAndroid::new, null);
     }
 
     public static RecuperarClaveScreen recuperarClave() {
-        return android(RecuperarClaveAndroid::new);
+        return plataforma(RecuperarClaveAndroid::new, null);
     }
 
     public static ClaveCambiadaScreen claveCambiada() {
-        return android(ClaveCambiadaAndroid::new);
+        return plataforma(ClaveCambiadaAndroid::new, null);
     }
 
-    private static <T> T android(Supplier<T> implementacion) {
+    /**
+     * @param ios null mientras la pantalla no tenga Page Object de iOS: la iteracion falla con un mensaje claro (el motor
+     *            de reglas ya rechaza en iOS los casos que la usan, ver CasoPrueba.disponibleEnIOS)
+     */
+    private static <T> T plataforma(Supplier<T> android, Supplier<T> ios) {
         String plataforma = Config.get("plataforma");
-        if (!"android".equalsIgnoreCase(plataforma)) {
-            throw new UnsupportedOperationException("Plataforma sin Page Objects: " + plataforma);
+        if ("android".equalsIgnoreCase(plataforma)) {
+            return android.get();
         }
-        return implementacion.get();
+        if (DriverManager.esIOS()) {
+            if (ios == null) {
+                throw new UnsupportedOperationException("Pantalla aun sin Page Object de iOS (" + android.get().getClass().getSimpleName()
+                        .replace("Android", "") + ")");
+            }
+            return ios.get();
+        }
+        throw new UnsupportedOperationException("Plataforma sin Page Objects: " + plataforma);
     }
 }

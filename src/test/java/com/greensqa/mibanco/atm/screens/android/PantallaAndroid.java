@@ -33,7 +33,7 @@ import java.util.Map;
 abstract class PantallaAndroid {
 
     protected AndroidDriver driver() {
-        return DriverManager.driver();
+        return DriverManager.android();
     }
 
     protected static By rid(String resourceId) {

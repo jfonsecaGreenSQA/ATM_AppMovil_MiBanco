@@ -25,6 +25,11 @@ public class SesionHooks {
         try {
             // Desde el detalle de una transaccion o de la cuenta se vuelve al Home con la flecha de la app: Atras del
             // sistema en el Home abre "¿Quieres cerrar sesion?"
+            // En iOS el detalle de cuenta y el menu de compartir aun no tienen Page Objects (sus casos no se ejecutan)
+            if (DriverManager.esIOS()) {
+                cerrarDesdeHome(escenario);
+                return;
+            }
             if (Pantallas.menuCompartir().estaVisible()) {
                 Pantallas.menuCompartir().cancelar();
             }
@@ -36,6 +41,14 @@ public class SesionHooks {
                 Pantallas.detalleCuenta().volver();
                 Pantallas.home().estaVisible(Config.segundos("espera.segundos"));
             }
+            cerrarDesdeHome(escenario);
+        } catch (RuntimeException e) {
+            System.err.println("[SESION] No se pudo cerrar la sesion: " + e.getMessage());
+        }
+    }
+
+    private void cerrarDesdeHome(Scenario escenario) {
+        try {
             if (Pantallas.home().estaVisible()) {
                 inventariarProductos(escenario);
                 boolean cerrada = new LoginBusiness().cerrarSesion();

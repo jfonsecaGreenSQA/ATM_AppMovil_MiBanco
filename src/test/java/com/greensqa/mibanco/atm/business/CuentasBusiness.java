@@ -29,8 +29,6 @@ public class CuentasBusiness {
 
     private final ProductosHomeBusiness productos = new ProductosHomeBusiness();
     private final HomeScreen home = Pantallas.home();
-    private final DetalleCuentaScreen detalle = Pantallas.detalleCuenta();
-    private final DetalleTransaccionScreen transaccion = Pantallas.detalleTransaccion();
     private DetalleCuentaScreen.Movimientos ultimaLectura;
 
     /** @return true si llego al Home con un cliente que muestra la cuenta (ver {@link ProductosHomeBusiness}) */
@@ -58,15 +56,15 @@ public class CuentasBusiness {
     public boolean abrirDetalle(ProductoHome cuenta) {
         Allure.step("Cuenta que se abre: " + cuenta.titulo());
         home.abrirCuenta(cuenta.titulo());
-        return detalle.estaVisible(Config.segundos("espera.carga.app.segundos"));
+        return detalle().estaVisible(Config.segundos("espera.carga.app.segundos"));
     }
 
     public DetalleCuentaScreen.Encabezado encabezado() {
-        return detalle.encabezado();
+        return detalle().encabezado();
     }
 
     public DetalleCuentaScreen.Movimientos movimientos() {
-        ultimaLectura = detalle.movimientos();
+        ultimaLectura = detalle().movimientos();
         return ultimaLectura;
     }
 
@@ -87,7 +85,7 @@ public class CuentasBusiness {
      */
     public List<String> movimientosNuevosAlForzarElFinal() {
         List<String> antes = registros();
-        return detalle.movimientos().registros().stream().filter(r -> !antes.contains(r)).toList();
+        return detalle().movimientos().registros().stream().filter(r -> !antes.contains(r)).toList();
     }
 
     /**
@@ -102,16 +100,16 @@ public class CuentasBusiness {
         Movimiento primero = movimientosLeidos().stream().findFirst().orElseThrow(() -> new IllegalStateException(
                 "Dato no apto: la cuenta no tiene movimientos. Informe en el control un cliente con movimientos"));
         Allure.step("Movimiento que se abre: " + primero.descripcion() + " | " + primero.fecha() + " | " + primero.monto());
-        detalle.abrirMovimiento(primero.texto());
+        detalle().abrirMovimiento(primero.texto());
         return primero;
     }
 
     public boolean detalleTransaccionVisible() {
-        return transaccion.estaVisible(Config.segundos("espera.segundos"));
+        return transaccion().estaVisible(Config.segundos("espera.segundos"));
     }
 
     public DetalleTransaccionScreen.Datos datosTransaccion() {
-        return transaccion.datos();
+        return transaccion().datos();
     }
 
     /**
@@ -122,8 +120,8 @@ public class CuentasBusiness {
         String udid = DriverManager.udid();
         String ruta = Config.get("comprobante.descarga.ruta").replace("{numero}", datos.comprobante());
         long antes = ArchivosDispositivo.modificado(udid, ruta).orElse(-1);
-        transaccion.descargar();
-        Optional<String> aviso = transaccion.avisoDescarga(Config.segundos("espera.segundos"));
+        transaccion().descargar();
+        Optional<String> aviso = transaccion().avisoDescarga(Config.segundos("espera.segundos"));
         boolean guardado;
         try {
             guardado = new FluentWait<>(ruta).withTimeout(Config.segundos("espera.segundos")).pollingEvery(Duration.ofMillis(700))
@@ -152,7 +150,7 @@ public class CuentasBusiness {
         Evidencias.detenerVideo();
         Allure.step("El video se detiene antes de abrir el menu de compartir (muestra contactos del dispositivo)");
         MenuCompartirScreen menu = Pantallas.menuCompartir();
-        transaccion.compartir();
+        transaccion().compartir();
         try {
             boolean visible = menu.estaVisible(Config.segundos("espera.segundos"));
             String encabezado = visible ? menu.encabezado() : "";
@@ -172,7 +170,7 @@ public class CuentasBusiness {
         if (menu.estaVisible()) {
             menu.cancelar();
         }
-        return transaccion.estaVisible(Config.segundos("espera.segundos"));
+        return transaccion().estaVisible(Config.segundos("espera.segundos"));
     }
 
     /**
@@ -191,5 +189,14 @@ public class CuentasBusiness {
 
     private List<String> registros() {
         return ultimaLectura == null ? List.of() : ultimaLectura.registros();
+    }
+
+    /** Se crean al usarse: en iOS el detalle de cuenta aun no tiene Page Object y los casos de productos no lo usan. */
+    private DetalleCuentaScreen detalle() {
+        return Pantallas.detalleCuenta();
+    }
+
+    private DetalleTransaccionScreen transaccion() {
+        return Pantallas.detalleTransaccion();
     }
 }

@@ -3,6 +3,7 @@ package com.greensqa.mibanco.atm.hooks;
 import com.greensqa.mibanco.atm.context.ContextoIteracion;
 import com.greensqa.mibanco.atm.control.Iteracion;
 import com.greensqa.mibanco.atm.data.PoolClientes;
+import com.greensqa.mibanco.atm.driver.BrowserStack;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 import com.greensqa.mibanco.atm.evidence.Evidencias;
 import com.greensqa.mibanco.atm.screens.IndisponibilidadScreen;
@@ -27,7 +28,7 @@ public class Hooks {
     public void antesDeLaIteracion() {
         Iteracion it = ContextoIteracion.actual();
         Evidencias.reiniciarConsecutivo();
-        DriverManager.iniciar();
+        DriverManager.iniciar(it.idPrueba() + " - " + (it.caso() == null ? it.fila().caso() : it.caso().textoCatalogo()));
         registrarInfoDispositivo();
         Evidencias.limpiarLogcat(DriverManager.udid());
         Evidencias.iniciarVideo();
@@ -60,11 +61,26 @@ public class Hooks {
                 Evidencias.detenerVideo();
                 Evidencias.logcat(DriverManager.udid());
                 Evidencias.logServidorAppium();
+                cerrarSesionBrowserStack(it, escenario);
             }
         } finally {
             liberarDocumentoReservado(it);
             DriverManager.cerrar();
         }
+    }
+
+    /** iOS: deja el resultado en el dashboard de BrowserStack y los enlaces de la sesion en la evidencia. */
+    private void cerrarSesionBrowserStack(Iteracion it, Scenario escenario) {
+        if (!DriverManager.esIOS()) {
+            return;
+        }
+        try {
+            BrowserStack.marcarResultado(!escenario.isFailed(), it.idPrueba() + (escenario.isFailed()
+                    ? " fallo en: " + ContextoIteracion.pasoFallido() : " exitosa"));
+        } catch (RuntimeException e) {
+            System.err.println("[BROWSERSTACK] No se pudo marcar el resultado de la sesion: " + e.getMessage());
+        }
+        Evidencias.sesionBrowserStack();
     }
 
     private Optional<String> detectarIndisponibilidad() {
@@ -105,6 +121,12 @@ public class Hooks {
     private void registrarInfoDispositivo() {
         Map<String, String> info = ContextoIteracion.infoEjecucion();
         if (info.isEmpty()) {
+            if (DriverManager.esIOS()) {
+                info.put("Dispositivo", DriverManager.capacidad("deviceName") + " (BrowserStack)");
+                info.put("Version.iOS", DriverManager.capacidad("platformVersion"));
+                info.put("Version.App", Evidencias.versionApp(null, DriverManager.paquete()));
+                return;
+            }
             info.put("Dispositivo", DriverManager.capacidad("deviceManufacturer") + " " + DriverManager.capacidad("deviceModel"));
             info.put("UDID", DriverManager.udid());
             info.put("Version.Android", DriverManager.capacidad("platformVersion"));

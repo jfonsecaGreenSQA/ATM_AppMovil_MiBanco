@@ -68,11 +68,33 @@ Ejecute `ATM_MiBanco.bat` (doble clic) y use el menú:
 | 3. Inicializar solo Appium y reconocer dispositivo | Para un celular físico: lo detecta por USB, lo deja seleccionado, instala la app si falta e inicia Appium |
 | 4. Ejecutar pruebas | Compila desde cero (`mvn clean test-compile`) y ejecuta lo marcado en el archivo de control |
 | 5. Consultar reporte | Abre el reporte Allure de una ejecución anterior |
-| 6. Verificar prerrequisitos | Revisa herramientas, Allure, archivo de control y listado de clientes |
+| 6. Verificar prerrequisitos | Revisa herramientas, Allure, archivo de control, listado de clientes y, para iOS, credenciales e IPA en BrowserStack |
+| 7. Subir IPA a BrowserStack | Sube el `*.ipa` más reciente de la raíz con el `custom_id` `MiBancoQA_iOS` (cada ejecución iOS usa el último subido) |
+| 8. Ejecutar pruebas en iOS (BrowserStack) | Igual que la opción 4, pero en un iPhone real de BrowserStack (`-Dplataforma=ios`) |
 
-Flujo normal: **2** (o **3** con celular) → **1** → **4**. Cierre el Excel de control y el listado de clientes antes de ejecutar.
+Flujo normal Android: **2** (o **3** con celular) → **1** → **4**. Flujo iOS: **7** (una vez por IPA nuevo) → **1** → **8**. Cierre el Excel de control y el listado de clientes antes de ejecutar.
 
 También se puede llamar una opción directa: `ATM_MiBanco.bat 4`.
+
+## Ejecución en iOS (BrowserStack App Automate)
+
+iOS se ejecuta en iPhones reales de BrowserStack (por defecto iPhone 15, iOS 17; propiedades `browserstack.*` de `ambiente.properties`). No requiere Appium local ni Mac.
+
+1. **Credenciales** (una vez por equipo): variables de entorno del usuario de Windows `BROWSERSTACK_USERNAME` y `BROWSERSTACK_ACCESS_KEY` (BrowserStack > Account > Access Key). Nunca van en el repositorio ni en `ambiente.properties`.
+2. **IPA**: copie el IPA de QA en la raíz del proyecto (no se versiona) y use la opción **7**. El bundle id del IPA de QA es `co.com.mibanco.app.qa`, el mismo paquete de Android.
+3. **Ejecutar**: marque las filas en el control y use la opción **8**. Cada iteración es una sesión nueva (la app recién instalada); al terminar, la sesión queda marcada como *passed* o *failed* en el dashboard, dentro del build `Ejecucion AAAAMMDD_HHMMSS`.
+
+Evidencia en iOS: captura y árbol de UI de cada paso (igual que Android) y el archivo **Sesion en BrowserStack** con el enlace público a la sesión (video completo, logs del dispositivo y de Appium). No hay logcat ni video de Appium.
+
+**Casos disponibles en iOS:** login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710) y productos del Home (38702, 38705 a 38709, 39561 a 39564). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
+
+| Caso | Pendiente para iOS |
+|---|---|
+| 38698 skeleton | El IPA de QA no permite el contexto WEBVIEW (no es un build de desarrollo). Se solicitó a Desarrollo un IPA Debug exportado como Development |
+| Registro, SMS y recuperación de clave | Page Objects de documento, OTP, creación de clave y confirmación (por explorar en BrowserStack). Los SMS no se pueden leer en BrowserStack |
+| Detalle de cuenta, movimientos y comprobante (39565 a 39573) | Page Objects del detalle de cuenta, de la transacción y de la hoja de compartir de iOS (por explorar) |
+
+**Cómo se automatiza iOS.** Sin el contexto WEBVIEW se usa el árbol nativo de accesibilidad (XCUITest). Los `id` del HTML no se exponen: los elementos se ubican por su nombre accesible (texto o aria-label), los campos por su tipo (`TextField`, `SecureTextField`) y el selector de tipo de documento por su posición respecto al campo del número. Los textos de las tarjetas pueden venir con `visible="false"` aunque se vean, por eso `HomeIOS` lee el árbol por posición y no por visibilidad.
 
 ## Archivo de control (`control/Control_Ejecucion.xlsx`)
 
@@ -156,10 +178,11 @@ src/test/java/com/greensqa/mibanco/atm/
 ├── steps/        Step definitions (Gherkin en español)
 ├── business/     Componentes de negocio que orquestan pantallas
 ├── screens/      Contratos de pantalla (interfaces) independientes de la plataforma
-│   └── android/  Page Objects Android: únicos dueños de los selectores
+│   ├── android/  Page Objects Android (UiAutomator2): únicos dueños de los selectores Android
+│   └── ios/      Page Objects iOS (XCUITest, árbol nativo de accesibilidad)
 ├── data/         Listado de clientes, tipos de documento, generador de clave y enmascarado
 ├── hooks/        Ciclo de vida de cada iteración, evidencias por paso y detección de indisponibilidad
-├── driver/       Sesión de Appium (UiAutomator2), adb y lectura del WebView por DevTools (WebViewDevTools)
+├── driver/       Sesión de Appium según la plataforma (UiAutomator2 local o XCUITest en BrowserStack), adb y WebViewDevTools
 ├── evidence/     Capturas, video, logcat y log de Appium
 ├── report/       Enriquecimiento y generación del reporte Allure
 ├── context/      Estado de la iteración en curso
@@ -171,7 +194,7 @@ src/test/resources/
 └── config/ambiente.properties
 ```
 
-Los steps dependen de contratos (`screens/`), no de selectores; así la versión iOS puede agregarse sin tocarlos.
+Los steps dependen de contratos (`screens/`), no de selectores: `Pantallas` es el único punto que elige la implementación Android o iOS según la propiedad `plataforma`, y los steps y componentes de negocio son los mismos para las dos.
 
 **Lectura del WebView por DevTools.** Mientras el Home carga, cada consulta por UiAutomator tarda de 1 a 5 s y el skeleton dura unos 4 s. Para el 38698 la página se lee por Chrome DevTools: el APK de pruebas es debuggable y el WebView publica el socket `webview_devtools_remote_<pid>`. `WebViewDevTools` hace `adb forward` a ese socket y evalúa JavaScript de solo lectura por WebSocket (~70 ms por lectura); el WebView rechaza conexiones con encabezado `Origin` y el WebSocket de Java no lo envía. Requiere un APK debuggable.
 
