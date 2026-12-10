@@ -1,5 +1,6 @@
 package com.greensqa.mibanco.atm.hooks;
 
+import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.context.ContextoIteracion;
 import com.greensqa.mibanco.atm.control.Iteracion;
 import com.greensqa.mibanco.atm.data.PoolClientes;
@@ -131,7 +132,8 @@ public class Hooks {
                 return;
             }
             if (DriverManager.esAndroidBrowserStack()) {
-                info.put("Dispositivo", DriverManager.capacidad("deviceName") + " (BrowserStack)");
+                // En Android, BrowserStack devuelve en deviceName el serial del celular: se informa el modelo pedido
+                info.put("Dispositivo", Config.get("browserstack.android.dispositivo") + " (BrowserStack)");
                 info.put("Version.Android", DriverManager.capacidad("platformVersion"));
                 info.put("Version.App", Evidencias.versionApp(null, DriverManager.paquete()));
                 return;

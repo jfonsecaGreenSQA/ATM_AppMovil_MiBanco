@@ -1,6 +1,7 @@
 package com.greensqa.mibanco.atm.runners;
 
 import com.greensqa.mibanco.atm.config.Config;
+import com.greensqa.mibanco.atm.driver.DriverManager;
 import com.greensqa.mibanco.atm.context.ContextoIteracion;
 import com.greensqa.mibanco.atm.control.ControlReader;
 import com.greensqa.mibanco.atm.control.Iteracion;
@@ -176,7 +177,7 @@ public final class Orquestador {
         info.put("App", "Mi Banco (" + Config.get("app.package") + ")");
         info.put("Ambiente", Config.get("ambiente.nombre"));
         info.putAll(ContextoIteracion.infoEjecucion());
-        info.put("Appium", Config.get("appium.url"));
+        info.put("Appium", DriverManager.enBrowserStack() ? "BrowserStack App Automate" : Config.get("appium.url"));
         info.put("Ejecutado.por", System.getProperty("user.name"));
         info.put("Empresa", "GreenSQA");
         return info;
