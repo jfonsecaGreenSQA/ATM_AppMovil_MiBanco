@@ -98,6 +98,60 @@ public final class BrowserStack {
         }
     }
 
+    /**
+     * Espera a que BrowserStack termine de procesar la sesion ya cerrada (browserstack_status = done) y devuelve su
+     * detalle; el video y los logs quedan completos solo entonces.
+     */
+    public static Optional<JsonObject> detalleSesionTerminada(String idSesion, Duration espera) {
+        long limite = System.currentTimeMillis() + espera.toMillis();
+        Optional<JsonObject> detalle = Optional.empty();
+        while (System.currentTimeMillis() < limite) {
+            detalle = detalleSesion(idSesion);
+            if (detalle.isPresent() && detalle.get().has("browserstack_status")
+                    && "done".equals(detalle.get().get("browserstack_status").getAsString())) {
+                return detalle;
+            }
+            try {
+                Thread.sleep(5000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return detalle;
+            }
+        }
+        return detalle;
+    }
+
+    /**
+     * Descarga un archivo de la sesion. Los logs (api.browserstack.com) piden las credenciales; el video no, y redirige a
+     * un enlace firmado que no admite otra autenticacion.
+     *
+     * @param conCredenciales true para los logs, false para el video
+     * @return contenido; vacio si no se pudo descargar
+     */
+    public static byte[] descargar(String url, boolean conCredenciales) {
+        if (url == null || url.isBlank()) {
+            return new byte[0];
+        }
+        try {
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(3)).GET();
+            if (conCredenciales) {
+                b.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(
+                        (variable("BROWSERSTACK_USERNAME") + ":" + variable("BROWSERSTACK_ACCESS_KEY"))
+                                .getBytes(StandardCharsets.UTF_8)));
+            }
+            HttpRequest solicitud = b.build();
+            HttpResponse<byte[]> r = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+                    .send(solicitud, HttpResponse.BodyHandlers.ofByteArray());
+            return r.statusCode() == 200 ? r.body() : new byte[0];
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            System.err.println("[BROWSERSTACK] No se pudo descargar " + url.replaceAll("\\?.*", "") + ": " + e.getMessage());
+            return new byte[0];
+        }
+    }
+
     private static String variable(String nombre) {
         String valor = System.getenv(nombre);
         if (valor == null || valor.isBlank()) {

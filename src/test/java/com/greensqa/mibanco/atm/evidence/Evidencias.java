@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -158,6 +159,61 @@ public final class Evidencias {
                 + System.lineSeparator() + "Dashboard publico (video, logs del dispositivo y de Appium): " + texto(s, "public_url")
                 + System.lineSeparator() + "Video: " + texto(s, "video_url")).orElse("Sesion: " + id + " (no se pudo consultar el detalle en BrowserStack)");
         texto("Sesion en BrowserStack", contenido);
+    }
+
+    /**
+     * iOS: video completo y logs (Appium y dispositivo) de la sesion de BrowserStack, descargados al cerrarla para que la
+     * evidencia de cada caso los tenga como en Android, pase o falle. Los logs se enmascaran igual que el logcat.
+     */
+    public static void archivosBrowserStack(String idSesion) {
+        if (idSesion == null) {
+            return;
+        }
+        Optional<com.google.gson.JsonObject> detalle = BrowserStack.detalleSesionTerminada(idSesion, Duration.ofMinutes(3));
+        if (detalle.isEmpty()) {
+            aviso("BrowserStack", "detalle de la sesion " + idSesion, new IllegalStateException("sin respuesta de la API"));
+            return;
+        }
+        byte[] video = videoBrowserStack(texto(detalle.get(), "video_url"));
+        if (video.length > 0) {
+            adjuntar("Video de la iteracion", "video/mp4", "mp4", video);
+        } else {
+            System.err.println("[EVIDENCIA] El video de la sesion " + idSesion + " no estaba disponible");
+        }
+        logBrowserStack("Log del servidor Appium (BrowserStack)", texto(detalle.get(), "appium_logs_url"));
+        logBrowserStack("Log del dispositivo iOS (BrowserStack)", texto(detalle.get(), "device_logs_url"));
+    }
+
+    /**
+     * BrowserStack publica el video unos minutos despues de cerrar la sesion, aunque ya la informe terminada: mientras
+     * tanto el enlace responde un XML "NoSuchKey" (observado el 10/12/2026). Se reintenta hasta tener un MP4.
+     */
+    private static byte[] videoBrowserStack(String url) {
+        long limite = System.currentTimeMillis() + Duration.ofMinutes(4).toMillis();
+        while (true) {
+            byte[] video = BrowserStack.descargar(url, false);
+            if (esMp4(video) || System.currentTimeMillis() > limite) {
+                return esMp4(video) ? video : new byte[0];
+            }
+            try {
+                Thread.sleep(15000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new byte[0];
+            }
+        }
+    }
+
+    /** Un MP4 tiene la caja "ftyp" en los bytes 4 a 7. */
+    private static boolean esMp4(byte[] b) {
+        return b.length > 1024 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
+    }
+
+    private static void logBrowserStack(String nombre, String url) {
+        byte[] log = BrowserStack.descargar(url, true);
+        if (log.length > 0) {
+            texto(nombre, Enmascarador.texto(new String(log, StandardCharsets.UTF_8), ContextoIteracion.actual().valoresSensibles()));
+        }
     }
 
     private static String texto(com.google.gson.JsonObject o, String campo) {

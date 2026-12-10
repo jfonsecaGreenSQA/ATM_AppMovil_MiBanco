@@ -113,12 +113,12 @@ public enum CasoPrueba {
     }
 
     /**
-     * Casos con Page Objects de iOS (BrowserStack). Pendientes: registro y recuperacion de clave (pantallas de
-     * documento, OTP y clave) y el skeleton (38698, requiere el contexto WEBVIEW del IPA Debug solicitado a Desarrollo).
+     * Casos con Page Objects de iOS (BrowserStack). Pendientes: SMS del registro (no se leen en BrowserStack),
+     * recuperacion de clave y el skeleton (38698, requiere el contexto WEBVIEW del IPA Debug solicitado a Desarrollo).
      */
     public boolean disponibleEnIOS() {
         return switch (this) {
-            case LOGIN_EXITOSO_CC, LOGIN_EXITOSO_CE, HOME_SALUDO, HOME_ULTIMO_INGRESO, HOME_ACCESO_BREB, HOME_ACCESO_CREDITO,
+            case REGISTRO_EXITOSO_CC, REGISTRO_EXITOSO_CE, LOGIN_EXITOSO_CC, LOGIN_EXITOSO_CE, HOME_SALUDO, HOME_ULTIMO_INGRESO, HOME_ACCESO_BREB, HOME_ACCESO_CREDITO,
                     HOME_MENU_INFERIOR, HOME_BANNER, HOME_PRODUCTO_AHORRO, HOME_PRODUCTO_CORRIENTE, HOME_PRODUCTO_PRESTAMO,
                     HOME_PRODUCTO_ROTATIVO, HOME_PRODUCTO_PRE_APROBADO, HOME_SALDOS, CUENTAS_PRODUCTO_AHORRO,
                     CUENTAS_PRODUCTO_CORRIENTE, CUENTAS_PRODUCTO_PRESTAMO, CUENTAS_PRODUCTO_ROTATIVO, CUENTAS_SALDOS,

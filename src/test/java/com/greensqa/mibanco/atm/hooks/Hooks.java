@@ -50,6 +50,7 @@ public class Hooks {
     @After
     public void despuesDeLaIteracion(Scenario escenario) {
         Iteracion it = ContextoIteracion.actual();
+        String sesionIOS = DriverManager.activo() && DriverManager.esIOS() ? DriverManager.idSesion() : null;
         try {
             if (DriverManager.activo()) {
                 // Un paso pudo fallar por el aviso (p. ej. una espera que no se cumplio): se reclasifica
@@ -67,6 +68,8 @@ public class Hooks {
             liberarDocumentoReservado(it);
             DriverManager.cerrar();
         }
+        // El video de BrowserStack se completa al cerrar la sesion
+        Evidencias.archivosBrowserStack(sesionIOS);
     }
 
     /** iOS: deja el resultado en el dashboard de BrowserStack y los enlaces de la sesion en la evidencia. */

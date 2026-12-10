@@ -133,6 +133,21 @@ abstract class PantallaIOS {
     }
 
     /**
+     * Escribe tocando las teclas del teclado del dispositivo, como una persona (claves). sendKeys asigna el texto de una
+     * vez: el formulario lo muestra, pero en Android el WebView no recibia los eventos de teclado y la clave no se
+     * tomaba; en iOS el backend rechazaba la creacion de la clave (10/12/2026). Se usa el mismo criterio en las dos
+     * plataformas.
+     */
+    protected void escribirConTeclado(WebElement campo, String valor) {
+        tocar(campo);
+        esperar(espera()).until(d -> driver().isKeyboardShown());
+        for (char c : valor.toCharArray()) {
+            By tecla = predicado("type == 'XCUIElementTypeKey' AND name == '" + c + "'");
+            esperarVisible(tecla, Duration.ofSeconds(5)).click();
+        }
+    }
+
+    /**
      * Cierra el teclado tocando un texto sin accion de la pantalla (p. ej. su titulo): el WebView quita el foco del
      * campo. No se usa hideKeyboard: en un WebView iOS depende del boton "Listo" de la barra del teclado.
      */
@@ -220,6 +235,47 @@ abstract class PantallaIOS {
 
     protected WebDriverWait esperar(Duration espera) {
         return new WebDriverWait(driver(), espera);
+    }
+
+    // --- formularios (Keycloak: login, registro, recuperacion) ---
+
+    /** Distancia vertical entre el centro del select de tipo de documento y el del campo de numero (56 pt + 16 pt). */
+    private static final int SELECT_SOBRE_NUMERO = 72;
+
+    /**
+     * El select "Tipo de documento" es un Other sin nombre que esta 72 puntos por encima del campo de numero; al tocarlo
+     * iOS muestra una lista con un boton por opcion.
+     */
+    protected void seleccionarTipoDocumento(By campoNumero, String opcion) {
+        Rectangle numero = esperarVisible(campoNumero).getRect();
+        tocar(numero.x + numero.width / 2, numero.y + numero.height / 2 - SELECT_SOBRE_NUMERO);
+        tocar(esperarVisible(boton(opcion)));
+        esperar(espera()).until(d -> opcion.equals(tipoDocumentoSobre(campoNumero)));
+    }
+
+    /** Value del select: el Other accesible que esta justo encima del campo de numero, con su mismo ancho. */
+    protected String tipoDocumentoSobre(By campoNumero) {
+        Rectangle numero = esperarVisible(campoNumero).getRect();
+        Element raiz = documento(driver().getPageSource()).getDocumentElement();
+        return descendientes(raiz).stream()
+                .filter(e -> "Other".equals(tipo(e)) && "true".equals(e.getAttribute("accessible")))
+                .filter(e -> entero(e, "width") == numero.width && entero(e, "x") == numero.x)
+                .filter(e -> Math.abs(entero(e, "y") + entero(e, "height") / 2
+                        - (numero.y + numero.height / 2 - SELECT_SOBRE_NUMERO)) <= 12)
+                .findFirst().map(e -> e.getAttribute("value").trim()).orElse("");
+    }
+
+    /**
+     * Cierra el teclado con el boton "Done" de su barra. En las hojas y formularios del WebView el teclado tapa los
+     * botones de abajo (p. ej. "Validar" del OTP): un toque sobre ellos cae en la barra del teclado.
+     */
+    protected void cerrarTecladoConDone() {
+        List<WebElement> listo = driver().findElements(predicado(
+                "type == 'XCUIElementTypeButton' AND (name == 'Done' OR name == 'Listo' OR name == 'OK')"));
+        if (!listo.isEmpty()) {
+            listo.get(0).click();
+            esperar(Duration.ofSeconds(3)).until(d -> !driver().isKeyboardShown());
+        }
     }
 
     // --- avisos de la app ---

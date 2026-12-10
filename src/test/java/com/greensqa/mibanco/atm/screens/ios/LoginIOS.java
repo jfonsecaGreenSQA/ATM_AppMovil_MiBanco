@@ -3,12 +3,9 @@ package com.greensqa.mibanco.atm.screens.ios;
 import com.greensqa.mibanco.atm.data.TipoDocumento;
 import com.greensqa.mibanco.atm.screens.LoginScreen;
 import org.openqa.selenium.By;
-import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.WebElement;
-import org.w3c.dom.Element;
 
 import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Formulario de login (Keycloak). Observado el 07/12/2026 en BrowserStack (iPhone 15, iOS 17, app 1.0.10):
@@ -29,8 +26,6 @@ public class LoginIOS extends PantallaIOS implements LoginScreen {
     private static final By INGRESAR = boton("Ingresar");
     /** Verificacion inmediata y liviana: todos los avisos de la app tienen el boton "Entiendo". */
     private static final By AVISO = boton("Entiendo");
-    /** Distancia vertical entre el centro del select y el del campo de numero (56 pt de alto + 16 pt de separacion). */
-    private static final int SELECT_SOBRE_NUMERO = 72;
 
     @Override
     public void esperarVisible() {
@@ -54,24 +49,12 @@ public class LoginIOS extends PantallaIOS implements LoginScreen {
 
     @Override
     public void seleccionarTipoDocumento(TipoDocumento tipo) {
-        Rectangle numero = esperarVisible(NUMERO_DOCUMENTO).getRect();
-        tocar(numero.x + numero.width / 2, numero.y + numero.height / 2 - SELECT_SOBRE_NUMERO);
-        tocar(esperarVisible(boton(tipo.textoEnApp())));
-        esperar(espera()).until(d -> tipo.textoEnApp().equals(tipoDocumentoSeleccionado()));
+        seleccionarTipoDocumento(NUMERO_DOCUMENTO, tipo.textoEnApp());
     }
 
-    /** Value del select: el Other accesible que esta justo encima del campo de numero, con su mismo ancho. */
     @Override
     public String tipoDocumentoSeleccionado() {
-        Rectangle numero = esperarVisible(NUMERO_DOCUMENTO).getRect();
-        Element raiz = documento(driver().getPageSource()).getDocumentElement();
-        Optional<Element> select = descendientes(raiz).stream()
-                .filter(e -> "Other".equals(tipo(e)) && "true".equals(e.getAttribute("accessible")))
-                .filter(e -> entero(e, "width") == numero.width && entero(e, "x") == numero.x)
-                .filter(e -> Math.abs(entero(e, "y") + entero(e, "height") / 2
-                        - (numero.y + numero.height / 2 - SELECT_SOBRE_NUMERO)) <= 12)
-                .findFirst();
-        return select.map(e -> e.getAttribute("value").trim()).orElse("");
+        return tipoDocumentoSobre(NUMERO_DOCUMENTO);
     }
 
     @Override

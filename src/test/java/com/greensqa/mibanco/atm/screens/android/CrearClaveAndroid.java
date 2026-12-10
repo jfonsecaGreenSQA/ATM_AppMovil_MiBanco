@@ -32,14 +32,14 @@ public class CrearClaveAndroid extends PantallaAndroid implements CrearClaveScre
 
     @Override
     public void ingresarClave(String clave) {
-        escribir(CLAVE, clave);
+        escribirConTeclas(CLAVE, clave);
         // En el S23 el teclado abierto tapa la confirmacion
         cerrarTecladoTocando(TITULO);
     }
 
     @Override
     public void confirmarClave(String clave) {
-        escribir(CONFIRMACION, clave);
+        escribirConTeclas(CONFIRMACION, clave);
         cerrarTecladoTocando(TITULO);
     }
 

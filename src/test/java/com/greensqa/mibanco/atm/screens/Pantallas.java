@@ -19,6 +19,7 @@ import com.greensqa.mibanco.atm.screens.android.RegistroDocumentoAndroid;
 import com.greensqa.mibanco.atm.screens.android.RegistroExitosoAndroid;
 
 import com.greensqa.mibanco.atm.screens.ios.BienvenidaIOS;
+import com.greensqa.mibanco.atm.screens.ios.CrearClaveIOS;
 import com.greensqa.mibanco.atm.screens.ios.DetalleCuentaIOS;
 import com.greensqa.mibanco.atm.screens.ios.DetalleTransaccionIOS;
 import com.greensqa.mibanco.atm.screens.ios.DialogosSistemaIOS;
@@ -27,6 +28,9 @@ import com.greensqa.mibanco.atm.screens.ios.IndisponibilidadIOS;
 import com.greensqa.mibanco.atm.screens.ios.LoginIOS;
 import com.greensqa.mibanco.atm.screens.ios.MenuCompartirIOS;
 import com.greensqa.mibanco.atm.screens.ios.MenuMasIOS;
+import com.greensqa.mibanco.atm.screens.ios.OtpIOS;
+import com.greensqa.mibanco.atm.screens.ios.RegistroDocumentoIOS;
+import com.greensqa.mibanco.atm.screens.ios.RegistroExitosoIOS;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 
 import java.util.function.Supplier;
@@ -42,19 +46,19 @@ public final class Pantallas {
     }
 
     public static RegistroDocumentoScreen registroDocumento() {
-        return plataforma(RegistroDocumentoAndroid::new, null);
+        return plataforma(RegistroDocumentoAndroid::new, RegistroDocumentoIOS::new);
     }
 
     public static OtpScreen otp() {
-        return plataforma(OtpAndroid::new, null);
+        return plataforma(OtpAndroid::new, OtpIOS::new);
     }
 
     public static CrearClaveScreen crearClave() {
-        return plataforma(CrearClaveAndroid::new, null);
+        return plataforma(CrearClaveAndroid::new, CrearClaveIOS::new);
     }
 
     public static RegistroExitosoScreen registroExitoso() {
-        return plataforma(RegistroExitosoAndroid::new, null);
+        return plataforma(RegistroExitosoAndroid::new, RegistroExitosoIOS::new);
     }
 
     public static DialogosSistemaScreen dialogosSistema() {
