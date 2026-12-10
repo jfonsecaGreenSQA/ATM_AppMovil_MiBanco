@@ -11,6 +11,9 @@ import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Pause;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
 import org.openqa.selenium.support.ui.FluentWait;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.w3c.dom.Document;
@@ -41,6 +44,9 @@ import java.util.Optional;
  * </ul>
  */
 abstract class PantallaIOS {
+
+    /** Coordenada x del margen izquierdo de la pagina (el contenido de la app empieza en x = 16). */
+    private static final int MARGEN_SIN_TEXTO = 6;
 
     protected IOSDriver driver() {
         return DriverManager.ios();
@@ -147,15 +153,14 @@ abstract class PantallaIOS {
     /**
      * Arrastra el contenido una fraccion de la pantalla. "up" avanza hacia abajo en la pagina y "down" vuelve hacia
      * arriba (mismo sentido que en los Page Objects Android). Arrastre lento: sin inercia no se saltan tarjetas.
+     * Se arrastra por el margen izquierdo, donde no hay contenido que tocar (ver {@link #arrastrar}).
      */
     protected void deslizar(String direccion, double fraccion) {
         Dimension p = pantalla();
-        int x = p.width / 2;
         int alto = (int) (p.height * Math.min(fraccion, 0.6));
         int desde = "up".equals(direccion) ? (int) (p.height * 0.70) : (int) (p.height * 0.30);
         int hasta = "up".equals(direccion) ? desde - alto : desde + alto;
-        driver().executeScript("mobile: dragFromToForDuration", Map.of(
-                "fromX", x, "fromY", desde, "toX", x, "toY", hasta, "duration", 0.6));
+        arrastrar(MARGEN_SIN_TEXTO, desde, MARGEN_SIN_TEXTO, hasta, Duration.ofMillis(600));
     }
 
     /** Arrastre horizontal dentro de un rectangulo (carruseles): "left" pasa a la siguiente diapositiva. */
@@ -164,9 +169,25 @@ abstract class PantallaIOS {
         int izquierda = zona.x + zona.width / 8;
         int derecha = zona.x + zona.width * 7 / 8;
         boolean siguiente = "left".equals(direccion);
-        driver().executeScript("mobile: dragFromToForDuration", Map.of(
-                "fromX", siguiente ? derecha : izquierda, "fromY", y, "toX", siguiente ? izquierda : derecha, "toY", y,
-                "duration", 0.4));
+        arrastrar(siguiente ? derecha : izquierda, y, siguiente ? izquierda : derecha, y, Duration.ofMillis(400));
+    }
+
+    /**
+     * Arrastre W3C: apoya el dedo, lo mueve sin esperar y se detiene antes de levantarlo (sin inercia). No se usa
+     * "mobile: dragFromToForDuration": mantiene el dedo al menos medio segundo antes de mover y en el WKWebView eso es
+     * una pulsacion larga que selecciona el texto de la pagina; con la seleccion activa el siguiente toque no abre nada
+     * (observado el 10/12/2026 al volver al inicio del Home).
+     */
+    protected void arrastrar(int desdeX, int desdeY, int hastaX, int hastaY, Duration movimiento) {
+        PointerInput dedo = new PointerInput(PointerInput.Kind.TOUCH, "dedo");
+        Sequence gesto = new Sequence(dedo, 0)
+                .addAction(dedo.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), desdeX, desdeY))
+                .addAction(dedo.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+                .addAction(new Pause(dedo, Duration.ofMillis(50)))
+                .addAction(dedo.createPointerMove(movimiento, PointerInput.Origin.viewport(), hastaX, hastaY))
+                .addAction(new Pause(dedo, Duration.ofMillis(250)))
+                .addAction(dedo.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+        driver().perform(List.of(gesto));
     }
 
     /** Espera a que el arbol de UI deje de cambiar (inercia tras un deslizamiento, animaciones). */

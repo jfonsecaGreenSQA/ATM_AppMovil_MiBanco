@@ -24,12 +24,7 @@ public class SesionHooks {
         }
         try {
             // Desde el detalle de una transaccion o de la cuenta se vuelve al Home con la flecha de la app: Atras del
-            // sistema en el Home abre "¿Quieres cerrar sesion?"
-            // En iOS el detalle de cuenta y el menu de compartir aun no tienen Page Objects (sus casos no se ejecutan)
-            if (DriverManager.esIOS()) {
-                cerrarDesdeHome(escenario);
-                return;
-            }
+            // sistema en el Home abre "¿Quieres cerrar sesion?" (igual en iOS: Android e iOS tienen estas pantallas)
             if (Pantallas.menuCompartir().estaVisible()) {
                 Pantallas.menuCompartir().cancelar();
             }

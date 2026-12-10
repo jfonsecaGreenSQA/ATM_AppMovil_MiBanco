@@ -19,10 +19,13 @@ import com.greensqa.mibanco.atm.screens.android.RegistroDocumentoAndroid;
 import com.greensqa.mibanco.atm.screens.android.RegistroExitosoAndroid;
 
 import com.greensqa.mibanco.atm.screens.ios.BienvenidaIOS;
+import com.greensqa.mibanco.atm.screens.ios.DetalleCuentaIOS;
+import com.greensqa.mibanco.atm.screens.ios.DetalleTransaccionIOS;
 import com.greensqa.mibanco.atm.screens.ios.DialogosSistemaIOS;
 import com.greensqa.mibanco.atm.screens.ios.HomeIOS;
 import com.greensqa.mibanco.atm.screens.ios.IndisponibilidadIOS;
 import com.greensqa.mibanco.atm.screens.ios.LoginIOS;
+import com.greensqa.mibanco.atm.screens.ios.MenuCompartirIOS;
 import com.greensqa.mibanco.atm.screens.ios.MenuMasIOS;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 
@@ -71,15 +74,15 @@ public final class Pantallas {
     }
 
     public static DetalleCuentaScreen detalleCuenta() {
-        return plataforma(DetalleCuentaAndroid::new, null);
+        return plataforma(DetalleCuentaAndroid::new, DetalleCuentaIOS::new);
     }
 
     public static DetalleTransaccionScreen detalleTransaccion() {
-        return plataforma(DetalleTransaccionAndroid::new, null);
+        return plataforma(DetalleTransaccionAndroid::new, DetalleTransaccionIOS::new);
     }
 
     public static MenuCompartirScreen menuCompartir() {
-        return plataforma(MenuCompartirAndroid::new, null);
+        return plataforma(MenuCompartirAndroid::new, MenuCompartirIOS::new);
     }
 
     public static MenuMasScreen menuMas() {

@@ -4,6 +4,7 @@ import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.control.Iteracion;
 import com.greensqa.mibanco.atm.data.Movimiento;
 import com.greensqa.mibanco.atm.driver.ArchivosDispositivo;
+import com.greensqa.mibanco.atm.driver.ArchivosIOS;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 import com.greensqa.mibanco.atm.evidence.Evidencias;
 import com.greensqa.mibanco.atm.screens.DetalleCuentaScreen;
@@ -117,6 +118,9 @@ public class CuentasBusiness {
      * adjunta a la evidencia y se borra del dispositivo (autorizado por el usuario el 15/10/2026).
      */
     public ComprobanteDescargado descargarComprobante(DetalleTransaccionScreen.Datos datos) {
+        if (DriverManager.esIOS()) {
+            return descargarComprobanteIOS(datos);
+        }
         String udid = DriverManager.udid();
         String ruta = Config.get("comprobante.descarga.ruta").replace("{numero}", datos.comprobante());
         long antes = ArchivosDispositivo.modificado(udid, ruta).orElse(-1);
@@ -139,6 +143,32 @@ public class CuentasBusiness {
         }
         boolean borrado = ArchivosDispositivo.borrar(udid, ruta);
         return new ComprobanteDescargado(aviso.orElse(""), ruta, guardado, imagen, borrado);
+    }
+
+    /**
+     * iOS: la imagen queda en la carpeta Documents de la app. Si ya existia (misma transaccion descargada antes) se
+     * borra primero, asi su presencia despues de tocar Descargar prueba que la app la guardo.
+     */
+    private ComprobanteDescargado descargarComprobanteIOS(DetalleTransaccionScreen.Datos datos) {
+        String ruta = Config.get("comprobante.descarga.ruta.ios").replace("{paquete}", Config.get("app.package"))
+                .replace("{numero}", datos.comprobante());
+        if (ArchivosIOS.leer(ruta).length > 0) {
+            ArchivosIOS.borrar(ruta);
+        }
+        transaccion().descargar();
+        Optional<String> aviso = transaccion().avisoDescarga(Config.segundos("espera.segundos"));
+        byte[] imagen;
+        try {
+            imagen = new FluentWait<>(ruta).withTimeout(Config.segundos("espera.segundos")).pollingEvery(Duration.ofSeconds(1))
+                    .until(r -> {
+                        byte[] b = ArchivosIOS.leer(r);
+                        return b.length > 0 ? b : null;
+                    });
+        } catch (TimeoutException e) {
+            imagen = new byte[0];
+        }
+        boolean borrado = ArchivosIOS.borrar(ruta);
+        return new ComprobanteDescargado(aviso.orElse(""), ruta, imagen.length > 0, imagen, borrado);
     }
 
     /**
@@ -191,7 +221,7 @@ public class CuentasBusiness {
         return ultimaLectura == null ? List.of() : ultimaLectura.registros();
     }
 
-    /** Se crean al usarse: en iOS el detalle de cuenta aun no tiene Page Object y los casos de productos no lo usan. */
+    /** Se crean al usarse: los casos de productos no abren el detalle. */
     private DetalleCuentaScreen detalle() {
         return Pantallas.detalleCuenta();
     }

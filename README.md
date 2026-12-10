@@ -86,13 +86,14 @@ iOS se ejecuta en iPhones reales de BrowserStack (por defecto iPhone 15, iOS 17;
 
 Evidencia en iOS: captura y árbol de UI de cada paso (igual que Android) y el archivo **Sesion en BrowserStack** con el enlace público a la sesión (video completo, logs del dispositivo y de Appium). No hay logcat ni video de Appium.
 
-**Casos disponibles en iOS:** login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710) y productos del Home (38702, 38705 a 38709, 39561 a 39564). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
+Comprobante en iOS (39572, 39573): **Descargar** guarda `comprobante-<número>.png` en la carpeta Documents de la app (el IPA tiene `UIFileSharingEnabled`); la automatización lo lee con Appium, lo adjunta a la evidencia y lo borra (`comprobante.descarga.ruta.ios`). **Compartir** abre la hoja de iOS con el nombre del archivo y su tipo ("PNG Image"); se cierra con "Close" sin elegir app y de ella solo se guarda la captura recortada hasta el encabezado.
+
+**Casos disponibles en iOS:** login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710), productos del Home (38702, 38705 a 38709, 39561 a 39565) y detalle de cuenta, movimientos y comprobante (39566 a 39573). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
 
 | Caso | Pendiente para iOS |
 |---|---|
 | 38698 skeleton | El IPA de QA no permite el contexto WEBVIEW (no es un build de desarrollo). Se solicitó a Desarrollo un IPA Debug exportado como Development |
 | Registro, SMS y recuperación de clave | Page Objects de documento, OTP, creación de clave y confirmación (por explorar en BrowserStack). Los SMS no se pueden leer en BrowserStack |
-| Detalle de cuenta, movimientos y comprobante (39565 a 39573) | Page Objects del detalle de cuenta, de la transacción y de la hoja de compartir de iOS (por explorar) |
 
 **Cómo se automatiza iOS.** Sin el contexto WEBVIEW se usa el árbol nativo de accesibilidad (XCUITest). Los `id` del HTML no se exponen: los elementos se ubican por su nombre accesible (texto o aria-label), los campos por su tipo (`TextField`, `SecureTextField`) y el selector de tipo de documento por su posición respecto al campo del número. Los textos de las tarjetas pueden venir con `visible="false"` aunque se vean, por eso `HomeIOS` lee el árbol por posición y no por visibilidad.
 

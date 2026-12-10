@@ -114,15 +114,17 @@ public enum CasoPrueba {
 
     /**
      * Casos con Page Objects de iOS (BrowserStack). Pendientes: registro y recuperacion de clave (pantallas de
-     * documento, OTP y clave), detalle de cuenta y movimientos, y el skeleton (38698, requiere el contexto WEBVIEW del
-     * IPA Debug solicitado a Desarrollo).
+     * documento, OTP y clave) y el skeleton (38698, requiere el contexto WEBVIEW del IPA Debug solicitado a Desarrollo).
      */
     public boolean disponibleEnIOS() {
         return switch (this) {
             case LOGIN_EXITOSO_CC, LOGIN_EXITOSO_CE, HOME_SALUDO, HOME_ULTIMO_INGRESO, HOME_ACCESO_BREB, HOME_ACCESO_CREDITO,
                     HOME_MENU_INFERIOR, HOME_BANNER, HOME_PRODUCTO_AHORRO, HOME_PRODUCTO_CORRIENTE, HOME_PRODUCTO_PRESTAMO,
                     HOME_PRODUCTO_ROTATIVO, HOME_PRODUCTO_PRE_APROBADO, HOME_SALDOS, CUENTAS_PRODUCTO_AHORRO,
-                    CUENTAS_PRODUCTO_CORRIENTE, CUENTAS_PRODUCTO_PRESTAMO, CUENTAS_PRODUCTO_ROTATIVO -> true;
+                    CUENTAS_PRODUCTO_CORRIENTE, CUENTAS_PRODUCTO_PRESTAMO, CUENTAS_PRODUCTO_ROTATIVO, CUENTAS_SALDOS,
+                    CUENTAS_DETALLE, CUENTAS_DETALLE_TRANSACCION, CUENTAS_DESCARGAR_COMPROBANTE, CUENTAS_COMPARTIR_COMPROBANTE,
+                    CUENTAS_MOVIMIENTOS_MAXIMO_20, CUENTAS_MOVIMIENTOS_SIN_VER_MAS, CUENTAS_MOVIMIENTOS_SIN_PAGINACION,
+                    CUENTAS_MOVIMIENTOS_ULTIMO_MES -> true;
             default -> false;
         };
     }
