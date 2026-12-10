@@ -29,6 +29,8 @@ import com.greensqa.mibanco.atm.screens.ios.LoginIOS;
 import com.greensqa.mibanco.atm.screens.ios.MenuCompartirIOS;
 import com.greensqa.mibanco.atm.screens.ios.MenuMasIOS;
 import com.greensqa.mibanco.atm.screens.ios.OtpIOS;
+import com.greensqa.mibanco.atm.screens.ios.RecuperarClaveIOS;
+import com.greensqa.mibanco.atm.screens.ios.ClaveCambiadaIOS;
 import com.greensqa.mibanco.atm.screens.ios.RegistroDocumentoIOS;
 import com.greensqa.mibanco.atm.screens.ios.RegistroExitosoIOS;
 import com.greensqa.mibanco.atm.driver.DriverManager;
@@ -98,11 +100,11 @@ public final class Pantallas {
     }
 
     public static RecuperarClaveScreen recuperarClave() {
-        return plataforma(RecuperarClaveAndroid::new, null);
+        return plataforma(RecuperarClaveAndroid::new, RecuperarClaveIOS::new);
     }
 
     public static ClaveCambiadaScreen claveCambiada() {
-        return plataforma(ClaveCambiadaAndroid::new, null);
+        return plataforma(ClaveCambiadaAndroid::new, ClaveCambiadaIOS::new);
     }
 
     /**
