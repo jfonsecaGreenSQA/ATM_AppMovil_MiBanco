@@ -1,6 +1,6 @@
 # Automatización App Móvil Mi Banco (ATM)
 
-Automatización de pruebas funcionales de la app móvil **Mi Banco** (Android) desarrollada por **GreenSQA**.
+Automatización de pruebas funcionales de la app móvil **Mi Banco** (Android e iOS) desarrollada por **GreenSQA**.
 Los casos de prueba vienen de Azure DevOps y se automatizan uno por uno con Appium, Cucumber (BDD en español) y Java.
 Toda la operación (ambiente, ejecución y reportes) se hace desde el menú `ATM_MiBanco.bat`, y lo que se ejecuta lo define un archivo Excel de control.
 
@@ -8,7 +8,7 @@ Toda la operación (ambiente, ejecución y reportes) se hace desde el menú `ATM
 
 | Escenario | Casos de Azure | Estado |
 |---|---|---|
-| Registro exitoso | 38498 (CC) · 38502 (CE) | **Automatizado** (un escenario, ambos tags). CE sin ejecutar: no hay clientes CE disponibles sin la línea de prueba |
+| Registro exitoso | 38498 (CC) · 38502 (CE) | **Automatizado** en Android e iOS (un escenario, ambos tags). CE: el 10/12 el backend rechazó el cliente liberado (27\*\*08) con "Validación fallida" en Android e iOS; QA entregó 4 CE nuevos, cargados en el listado sin usar |
 | Registro exitoso con envío de SMS | 38499 (CC) · 38503 (CE) | **Construido** (un escenario, ambos tags). 38503 ejecutado en el S23 el 09/10: registro exitoso y SMS recibido; la validación automática del SMS falló por un defecto de la espera, ya corregido. Quedan 2 clientes CE con la línea sin registrar |
 | Login exitoso → Home | 38519 (CC) · 38520 (CE) | **Automatizado con CC y CE** (un escenario, ambos tags) |
 | Recuperación de clave | 38529 · 38526 | **Construido** (un escenario, ambos tags). En la app la clave nueva se pide antes del OTP; el evento del OTP no se ve en la UI |
@@ -40,11 +40,23 @@ La app es híbrida: Capacitor (WebView) que carga la interfaz desde Modyo (ambie
 
 Versión vigente: **APK 0.1.10 debug** (04/12/2026), paquete `co.com.mibanco.app.qa` (propiedad `app.package`). Debe ser el APK **debug**: el de release no es debuggable y su WebView no se puede leer por DevTools (caso 38698).
 
+## Modalidades de ejecución
+
+| Modalidad | Dónde corre | Opciones del menú | Qué no se puede ejecutar |
+|---|---|---|---|
+| Android – emulador | Emulador de Android Studio en este equipo, con Appium local | 2 → 1 → 4 | SMS (el emulador no tiene la SIM de la línea de prueba) |
+| Android – dispositivo físico | Celular conectado por USB, con Appium local | 3 → 1 → 4 | — (es la única modalidad para los SMS) |
+| Android – BrowserStack | Celular real de BrowserStack App Automate (por defecto Samsung Galaxy S23, Android 13) | 9 (una vez por APK) → 1 → 10 | SMS (38499 y su par CE) y skeleton (38698): usan adb, que BrowserStack no ofrece |
+| iOS – BrowserStack | iPhone real de BrowserStack (por defecto iPhone 15, iOS 17) | 7 (una vez por IPA) → 1 → 8 | Ver "Casos disponibles en iOS" |
+
+Los casos que una modalidad no puede ejecutar quedan **NO EJECUTADA** con el motivo en el control de resultados; el resto de las filas sigue normalmente. Las modalidades locales mantienen la sesión de la app entre iteraciones; en BrowserStack cada iteración es una sesión nueva con la app recién instalada.
+
 ## Prerrequisitos
 
 - Windows con Java 17+, Maven, Node.js, Appium (`npm i -g appium`) y su driver (`appium driver install uiautomator2`).
 - Android SDK en `%LOCALAPPDATA%\Android\Sdk` (o la variable `ANDROID_HOME`) con `platform-tools` y el emulador.
 - Un emulador creado en Android Studio (Device Manager) **o** un celular Android con depuración USB activa.
+- Para BrowserStack (Android o iOS): las variables de entorno del usuario de Windows `BROWSERSTACK_USERNAME` y `BROWSERSTACK_ACCESS_KEY`. No se necesita Appium local ni emulador.
 - **Conexión desde Colombia.** El backend del banco rechaza solicitudes con el aviso "Validación fallida... por este canal". Fuera de Colombia, el equipo (o el celular) debe salir por una VPN ubicada en Colombia.
 
 La opción **6** del menú verifica todo lo anterior y descarga Allure y las dependencias de Maven.
@@ -53,7 +65,8 @@ La opción **6** del menú verifica todo lo anterior y descarga Allure y las dep
 
 | Archivo | Dónde va | Cómo se obtiene |
 |---|---|---|
-| APK de la app (`*debug*.apk`) | Raíz del proyecto | Es confidencial; solicitarlo al líder QA (versión **debug**). El menú toma el paquete de `ambiente.properties`, instala el `*debug*.apk` más reciente si el dispositivo no tiene la app y avisa si la app instalada no es debuggable |
+| APK de la app (`*debug*.apk`) | Raíz del proyecto | Es confidencial; solicitarlo al líder QA (versión **debug**). El menú toma el paquete de `ambiente.properties`, instala el `*debug*.apk` más reciente si el dispositivo no tiene la app y avisa si la app instalada no es debuggable. La opción 9 sube ese mismo APK a BrowserStack |
+| IPA de QA (`*.ipa`) | Raíz del proyecto | Es confidencial; solicitarlo al líder QA. La opción 7 lo sube a BrowserStack |
 | Sábana de cartera y `pool_clientes.xlsx` | `datos/` | Contienen datos reales de clientes; solicitarlos al líder QA. No se publican ni se comparten fuera del proyecto |
 | Logos del reporte | `config/branding/` | Ver `config/branding/LEEME.txt` |
 
@@ -64,36 +77,48 @@ Ejecute `ATM_MiBanco.bat` (doble clic) y use el menú:
 | Opción | Qué hace |
 |---|---|
 | 1. Abrir archivo de control | Abre `control/Control_Ejecucion.xlsx` para elegir qué se ejecuta |
+| **Android local** | |
 | 2. Inicializar ambiente (Emulador + Appium) | Si ya hay un emulador abierto lo usa; si no, lista los emuladores de este equipo (si hay uno solo lo toma; Enter = el último usado, guardado en `config/emulador_actual.txt`) y lo inicia en frío. Espera a que arranque, desactiva autocompletado de claves y animaciones, verifica la app e inicia Appium |
-| 3. Inicializar solo Appium y reconocer dispositivo | Para un celular físico: lo detecta por USB, lo deja seleccionado, instala la app si falta e inicia Appium |
-| 4. Ejecutar pruebas | Compila desde cero (`mvn clean test-compile`) y ejecuta lo marcado en el archivo de control |
-| 5. Consultar reporte | Abre el reporte Allure de una ejecución anterior |
-| 6. Verificar prerrequisitos | Revisa herramientas, Allure, archivo de control, listado de clientes y, para iOS, credenciales e IPA en BrowserStack |
+| 3. Inicializar solo Appium y reconocer dispositivo físico | Para un celular físico: lo detecta por USB, lo deja seleccionado, instala la app si falta e inicia Appium |
+| 4. Ejecutar pruebas en Android local | Compila desde cero (`mvn clean test-compile`) y ejecuta lo marcado en el archivo de control en el emulador o celular seleccionado |
+| **Android en BrowserStack** | |
+| 9. Subir APK a BrowserStack | Sube el `*debug*.apk` más reciente de la raíz (si no hay, el `*.apk` más reciente) con el `custom_id` `MiBancoQA_Android`; cada ejecución usa el último subido |
+| 10. Ejecutar pruebas en Android (BrowserStack) | Igual que la opción 4, pero en un celular real de BrowserStack (`-Dandroid.ejecucion=browserstack`) |
+| **iOS en BrowserStack** | |
 | 7. Subir IPA a BrowserStack | Sube el `*.ipa` más reciente de la raíz con el `custom_id` `MiBancoQA_iOS` (cada ejecución iOS usa el último subido) |
 | 8. Ejecutar pruebas en iOS (BrowserStack) | Igual que la opción 4, pero en un iPhone real de BrowserStack (`-Dplataforma=ios`) |
+| **Resultados y ambiente** | |
+| 5. Consultar reporte | Abre el reporte Allure de una ejecución anterior |
+| 6. Verificar prerrequisitos | Revisa herramientas, Allure, archivo de control, listado de clientes y, para BrowserStack, credenciales, APK e IPA subidos |
 
-Flujo normal Android: **2** (o **3** con celular) → **1** → **4**. Flujo iOS: **7** (una vez por IPA nuevo) → **1** → **8**. Cierre el Excel de control y el listado de clientes antes de ejecutar.
+Los flujos de cada modalidad están en la tabla de [Modalidades de ejecución](#modalidades-de-ejecución). Cierre el Excel de control y el listado de clientes antes de ejecutar.
 
-También se puede llamar una opción directa: `ATM_MiBanco.bat 4`.
+También se puede llamar una opción directa: `ATM_MiBanco.bat 4` (o `10`, `8`...).
 
-## Ejecución en iOS (BrowserStack App Automate)
+## Ejecución en BrowserStack App Automate (Android e iOS)
 
-iOS se ejecuta en iPhones reales de BrowserStack (por defecto iPhone 15, iOS 17; propiedades `browserstack.*` de `ambiente.properties`). No requiere Appium local ni Mac.
+Android e iOS se pueden ejecutar en celulares reales de BrowserStack. No requiere Appium local, emulador ni Mac. Dispositivos por defecto (propiedades `browserstack.*` de `ambiente.properties`): Samsung Galaxy S23 con Android 13 (`browserstack.android.dispositivo`, `browserstack.android.os.version`) e iPhone 15 con iOS 17 (`browserstack.dispositivo`, `browserstack.os.version`). Para cambiar de celular basta con cambiar esas propiedades por otro de la lista de BrowserStack.
 
 1. **Credenciales** (una vez por equipo): variables de entorno del usuario de Windows `BROWSERSTACK_USERNAME` y `BROWSERSTACK_ACCESS_KEY` (BrowserStack > Account > Access Key). Nunca van en el repositorio ni en `ambiente.properties`.
-2. **IPA**: copie el IPA de QA en la raíz del proyecto (no se versiona) y use la opción **7**. El bundle id del IPA de QA es `co.com.mibanco.app.qa`, el mismo paquete de Android.
-3. **Ejecutar**: marque las filas en el control y use la opción **8**. Cada iteración es una sesión nueva (la app recién instalada); al terminar, la sesión queda marcada como *passed* o *failed* en el dashboard, dentro del build `Ejecucion AAAAMMDD_HHMMSS`.
+2. **App**: copie el APK debug o el IPA de QA en la raíz del proyecto (no se versionan) y use la opción **9** (APK) o **7** (IPA). Se suben con los `custom_id` `MiBancoQA_Android` y `MiBancoQA_iOS`; el nombre del archivo subido queda en `config/browserstack_apk.txt` o `config/browserstack_ipa.txt` (no se versionan) y sale como versión de la app en el reporte. El bundle id del IPA es `co.com.mibanco.app.qa`, el mismo paquete de Android.
+3. **Ejecutar**: marque las filas en el control y use la opción **10** (Android) u **8** (iOS). Cada iteración es una sesión nueva (la app recién instalada); al terminar, la sesión queda marcada como *passed* o *failed* en el dashboard, dentro del build `Ejecucion AAAAMMDD_HHMMSS`.
 
-Evidencia en iOS: captura y árbol de UI de cada paso (igual que Android) y el archivo **Sesion en BrowserStack** con el enlace público a la sesión (video completo, logs del dispositivo y de Appium). No hay logcat ni video de Appium.
+Evidencia en BrowserStack: captura y árbol de UI de cada paso (igual que en local), el archivo **Sesion en BrowserStack** con el enlace público a la sesión y, al cerrarla, el **video completo** y los **logs de Appium y del dispositivo** descargados de BrowserStack (enmascarados como el logcat). BrowserStack publica el video unos minutos después de cerrar la sesión: la automatización lo espera hasta 4 minutos por iteración.
+
+**Android en BrowserStack.** Usa los mismos Page Objects y pasos que Android local. Diferencias:
+
+- No hay adb: no se leen los SMS (38499 y su par CE) ni el skeleton por DevTools (38698); esas filas quedan NO EJECUTADA con el motivo.
+- Appium 2.15.0 (`browserstack.android.appium.version`): con la versión por defecto de BrowserStack (1.22) la app no se abre.
+- Comprobante (39572): la imagen se lee con Appium (`pull_file`) en la ruta de `comprobante.descarga.ruta`; no se borra porque BrowserStack limpia el celular al cerrar la sesión. Por confirmar en la primera ejecución con un cliente con movimientos.
 
 Comprobante en iOS (39572, 39573): **Descargar** guarda `comprobante-<número>.png` en la carpeta Documents de la app (el IPA tiene `UIFileSharingEnabled`); la automatización lo lee con Appium, lo adjunta a la evidencia y lo borra (`comprobante.descarga.ruta.ios`). **Compartir** abre la hoja de iOS con el nombre del archivo y su tipo ("PNG Image"); se cierra con "Close" sin elegir app y de ella solo se guarda la captura recortada hasta el encabezado.
 
-**Casos disponibles en iOS:** login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710), productos del Home (38702, 38705 a 38709, 39561 a 39565) y detalle de cuenta, movimientos y comprobante (39566 a 39573). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
+**Casos disponibles en iOS:** registro (38498, 38502), login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710), productos del Home (38702, 38705 a 38709, 39561 a 39565) y detalle de cuenta, movimientos y comprobante (39566 a 39573). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
 
 | Caso | Pendiente para iOS |
 |---|---|
 | 38698 skeleton | El IPA de QA no permite el contexto WEBVIEW (no es un build de desarrollo). Se solicitó a Desarrollo un IPA Debug exportado como Development |
-| Registro, SMS y recuperación de clave | Page Objects de documento, OTP, creación de clave y confirmación (por explorar en BrowserStack). Los SMS no se pueden leer en BrowserStack |
+| SMS y recuperación de clave | Recuperación: Page Objects por explorar en BrowserStack. Los SMS no se pueden leer en BrowserStack |
 
 **Cómo se automatiza iOS.** Sin el contexto WEBVIEW se usa el árbol nativo de accesibilidad (XCUITest). Los `id` del HTML no se exponen: los elementos se ubican por su nombre accesible (texto o aria-label), los campos por su tipo (`TextField`, `SecureTextField`) y el selector de tipo de documento por su posición respecto al campo del número. Los textos de las tarjetas pueden venir con `visible="false"` aunque se vean, por eso `HomeIOS` lee el árbol por posición y no por visibilidad.
 
@@ -121,7 +146,7 @@ Los textos que valida la automatización en el Home son los observados en la app
 
 ## Listado de clientes (`datos/pool_clientes.xlsx`)
 
-Fuente única de los clientes usados en las pruebas (hoja **Clientes**). Reglas: tipo de documento CC y solo clientes con `ESTADOCLIENTE = ACTIVO` en la sábana.
+Fuente única de los clientes usados en las pruebas (hoja **Clientes**). Reglas: CC solo con `ESTADOCLIENTE = ACTIVO` en la sábana; CE solo los que entrega QA para automatización (se agregan al final con `TIPO_DOC = CE` y `DISPONIBLE`, y en `OBSERVACION` la fecha de entrega y si QA confirmó que están disponibles para registro). Un mismo número puede existir como CC y como CE: el listado los distingue por tipo y número.
 
 | ESTADO_REGISTRO | Significado |
 |---|---|
@@ -156,7 +181,7 @@ Cada ejecución crea `ejecuciones/AAAAMMDD_HHMMSS/` con:
 - `reporte_portable/index.html`: reporte Allure en un solo archivo, para compartir.
 - `allure-report/`: reporte Allure completo, con historial de ejecuciones anteriores.
 - `Control_Resultado.xlsx`: copia del control con las columnas Resultado, Detalle, DocumentoUsado (enmascarado) e Inicio.
-- `evidencias/<IdPrueba>/`: captura y árbol de UI por paso, video, logcat y log de Appium.
+- `evidencias/<IdPrueba>/`: captura y árbol de UI por paso, video, logcat y log de Appium (en BrowserStack: video y logs de Appium y del dispositivo descargados de la sesión).
 
 | Resultado | Significado |
 |---|---|
@@ -183,7 +208,7 @@ src/test/java/com/greensqa/mibanco/atm/
 │   └── ios/      Page Objects iOS (XCUITest, árbol nativo de accesibilidad)
 ├── data/         Listado de clientes, tipos de documento, generador de clave y enmascarado
 ├── hooks/        Ciclo de vida de cada iteración, evidencias por paso y detección de indisponibilidad
-├── driver/       Sesión de Appium según la plataforma (UiAutomator2 local o XCUITest en BrowserStack), adb y WebViewDevTools
+├── driver/       Sesión de Appium según la modalidad (UiAutomator2 local o en BrowserStack, XCUITest en BrowserStack), adb y WebViewDevTools
 ├── evidence/     Capturas, video, logcat y log de Appium
 ├── report/       Enriquecimiento y generación del reporte Allure
 ├── context/      Estado de la iteración en curso
@@ -201,7 +226,7 @@ Los steps dependen de contratos (`screens/`), no de selectores: `Pantallas` es e
 
 ### Configuración
 
-`src/test/resources/config/ambiente.properties` (sin secretos). Cualquier clave se sobrescribe con `-Dclave=valor`, por ejemplo `-Ddevice.udid=emulator-5554`. Las más usadas: `appium.url`, `device.udid`, `espera.segundos`, `otp.defecto`, `indisponibilidad.reintentos`, `indisponibilidad.max.iteraciones`, `productos.max.clientes`.
+`src/test/resources/config/ambiente.properties` (sin secretos). Cualquier clave se sobrescribe con `-Dclave=valor`, por ejemplo `-Ddevice.udid=emulator-5554`. Las más usadas: `plataforma` (`android`/`ios`), `android.ejecucion` (`local`/`browserstack`), `appium.url`, `device.udid`, `espera.segundos`, `otp.defecto`, `indisponibilidad.reintentos`, `indisponibilidad.max.iteraciones`, `productos.max.clientes`.
 
 ### Agregar un caso nuevo
 
@@ -228,10 +253,11 @@ La metodología completa (etapas, puertas de confirmación, etiquetas de evidenc
 | La lectura por DevTools (38698) no encuentra el WebView | La app instalada es el APK de release (no debuggable) | Instalar el APK debug; la opción 2/3 del menú avisa si la app no es debuggable |
 | "Sesión activa" al ingresar | Una sesión anterior del mismo cliente quedó abierta (p. ej. una exploración manual sin cerrar sesión) | Esperar a que venza o usar otro cliente; cerrar siempre sesión al explorar |
 | La ejecución falla con "instrumentation process is not running" | Otra sesión de Appium contra el mismo dispositivo (p. ej. Appium Inspector) venció y Appium detuvo el servidor UiAutomator2 | No abrir otras sesiones de Appium mientras corre la automatización |
+| Android en BrowserStack: la app no se abre y el log dice `Unknown mobile command "queryAppState"` | BrowserStack usa por defecto Appium 1.22 en Android, sin los comandos de app de java-client 9 | Se fija Appium 2.15.0 en `browserstack.android.appium.version` (comprobado el 10/12) |
 | Recuperación de clave: el cliente queda FALLIDO con "Posible cambio de clave" | La iteración falló después de enviar el OTP y no se sabe qué clave quedó | Entrar con la clave del listado; si no funciona, recuperarla a mano y actualizar CLAVE y ESTADO_REGISTRO = REGISTRADO |
 
 ## Datos sensibles
 
 - La sábana y el listado de clientes contienen datos reales: no se imprimen en logs, chats ni documentos; los reportes enmascaran los documentos.
-- El APK es confidencial y está excluido en `.gitignore`.
+- El APK y el IPA son confidenciales y están excluidos en `.gitignore`; solo se suben a BrowserStack (cuenta del proyecto) con las opciones 7 y 9.
 - Las evidencias (`ejecuciones/`) pueden mostrar datos de clientes en capturas: no se versionan.

@@ -18,10 +18,13 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 /**
- * Unico punto que crea el driver, segun la propiedad "plataforma":
+ * Unico punto que crea el driver, segun las propiedades "plataforma" y "android.ejecucion":
  * <ul>
- *   <li>android: Appium local con UiAutomator2. La sesion no reinstala ni lanza la app (noReset + autoLaunch=false):
- *       cada flujo decide con {@link #asegurarAppEnPrimerPlano()} si continua o abre la app.</li>
+ *   <li>android + local: Appium en este equipo con UiAutomator2 (emulador o celular por USB). La sesion no reinstala ni
+ *       lanza la app (noReset + autoLaunch=false): cada flujo decide con {@link #asegurarAppEnPrimerPlano()} si
+ *       continua o abre la app.</li>
+ *   <li>android + browserstack: UiAutomator2 en un celular real de BrowserStack App Automate. Cada iteracion es una
+ *       sesion nueva con la app recien instalada; sin adb (no hay logcat, SMS ni DevTools del WebView).</li>
  *   <li>ios: XCUITest en BrowserStack App Automate ({@link BrowserStack}). Cada iteracion es una sesion nueva en un
  *       iPhone real con la app recien instalada y abierta.</li>
  * </ul>
@@ -37,12 +40,30 @@ public final class DriverManager {
         return "ios".equalsIgnoreCase(Config.get("plataforma"));
     }
 
+    /** Android en un celular de BrowserStack (no en este equipo). */
+    public static boolean esAndroidBrowserStack() {
+        return !esIOS() && "browserstack".equalsIgnoreCase(Config.get("android.ejecucion"));
+    }
+
     /**
-     * @param nombreSesion nombre de la sesion en BrowserStack (IdPrueba y caso); en Android no se usa
+     * La sesion corre en BrowserStack (iOS o Android remoto): no hay adb, BrowserStack graba el video y guarda los logs,
+     * y cada iteracion empieza con la app recien instalada.
+     */
+    public static boolean enBrowserStack() {
+        return esIOS() || esAndroidBrowserStack();
+    }
+
+    /**
+     * @param nombreSesion nombre de la sesion en BrowserStack (IdPrueba y caso); en Android local no se usa
      */
     public static AppiumDriver iniciar(String nombreSesion) {
-        driver = esIOS() ? crear(() -> new IOSDriver(BrowserStack.hub(), opcionesIOS(nombreSesion)))
-                : crear(() -> new AndroidDriver(url(Config.get("appium.url")), opcionesAndroid()));
+        if (esIOS()) {
+            driver = crear(() -> new IOSDriver(BrowserStack.hub(), opcionesIOS(nombreSesion)));
+        } else if (esAndroidBrowserStack()) {
+            driver = crear(() -> new AndroidDriver(BrowserStack.hub(), opcionesAndroidBrowserStack(nombreSesion)));
+        } else {
+            driver = crear(() -> new AndroidDriver(url(Config.get("appium.url")), opcionesAndroid()));
+        }
         if (driver instanceof AndroidDriver android) {
             // El WebView casi nunca queda "idle": sin este ajuste UiAutomator2 espera hasta 10 s antes de cada comando
             android.setSetting(Setting.WAIT_FOR_IDLE_TIMEOUT, Config.entero("uiautomator.idle.ms"));
@@ -64,6 +85,25 @@ public final class DriverManager {
         if (!udid.isBlank()) {
             opciones.setUdid(udid);
         }
+        return opciones;
+    }
+
+    /**
+     * Celular real de BrowserStack: BrowserStack instala el APK subido (custom_id) al crear la sesion. La app no se lanza
+     * sola (autoLaunch=false), igual que en local: la abre el flujo de inicio.
+     */
+    private static UiAutomator2Options opcionesAndroidBrowserStack(String nombreSesion) {
+        UiAutomator2Options opciones = new UiAutomator2Options()
+                .setApp(BrowserStack.app())
+                .setDeviceName(Config.get("browserstack.android.dispositivo"))
+                .setPlatformVersion(Config.get("browserstack.android.os.version"))
+                .setAppPackage(paquete())
+                .setAppActivity(Config.get("app.activity"))
+                .setAutoGrantPermissions(true)
+                .setNewCommandTimeout(Duration.ofMinutes(5))
+                .setUiautomator2ServerLaunchTimeout(Duration.ofSeconds(90));
+        opciones.setCapability("appium:autoLaunch", false);
+        opciones.setCapability("bstack:options", BrowserStack.opciones(nombreSesion));
         return opciones;
     }
 

@@ -52,6 +52,10 @@ public class MotorReglas {
                 if (DriverManager.esIOS() && !c.disponibleEnIOS()) {
                     errores.add("Caso aun no disponible en iOS (sin Page Objects de sus pantallas); ejecutelo en Android");
                 }
+                if (DriverManager.esAndroidBrowserStack() && !c.disponibleEnBrowserStack()) {
+                    errores.add("Caso no disponible en BrowserStack (requiere adb: SMS con la SIM del cliente o lectura del"
+                            + " WebView por DevTools); ejecutelo en Android local (emulador o dispositivo fisico)");
+                }
                 switch (c) {
                     case REGISTRO_EXITOSO_CC, REGISTRO_EXITOSO_CE, SMS_REGISTRO_EXITOSO_CC, SMS_REGISTRO_EXITOSO_CE -> reglasRegistroExitoso(fila, it, errores);
                     case LOGIN_EXITOSO_CC, LOGIN_EXITOSO_CE, HOME_SALUDO, HOME_ULTIMO_INGRESO, HOME_ACCESO_BREB, HOME_ACCESO_CREDITO,

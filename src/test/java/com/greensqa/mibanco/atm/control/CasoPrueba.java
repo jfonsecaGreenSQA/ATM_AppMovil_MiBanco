@@ -129,6 +129,18 @@ public enum CasoPrueba {
         };
     }
 
+    /**
+     * Casos que se pueden ejecutar en un celular Android de BrowserStack. Quedan fuera los que usan adb: los SMS del
+     * registro (se leen de la bandeja del celular con la SIM del cliente) y el skeleton (38698, lee el WebView por
+     * DevTools con adb forward).
+     */
+    public boolean disponibleEnBrowserStack() {
+        return switch (this) {
+            case SMS_REGISTRO_EXITOSO_CC, SMS_REGISTRO_EXITOSO_CE, HOME_SKELETON -> false;
+            default -> true;
+        };
+    }
+
     public boolean deProductos() {
         return deProductos;
     }

@@ -17,9 +17,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Conexion con BrowserStack App Automate (iOS). Las credenciales NO van en el repositorio: se leen de las variables de
- * entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY del usuario de Windows. La app se referencia por el
- * custom_id con que la sube el menu .bat (opcion de subir IPA): asi cada ejecucion usa el ultimo IPA subido.
+ * Conexion con BrowserStack App Automate (iOS y Android remoto). Las credenciales NO van en el repositorio: se leen de
+ * las variables de entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY del usuario de Windows. La app se referencia
+ * por el custom_id con que la sube el menu .bat (opciones de subir IPA y APK): asi cada ejecucion usa la ultima subida.
  */
 public final class BrowserStack {
 
@@ -32,8 +32,14 @@ public final class BrowserStack {
         return DriverManager.url(Config.get("browserstack.hub"));
     }
 
+    /** custom_id de la app de la plataforma de la ejecucion (IPA o APK). */
     public static String app() {
-        return Config.get("browserstack.app");
+        return Config.get(DriverManager.esIOS() ? "browserstack.app" : "browserstack.android.app");
+    }
+
+    /** Version de la app subida (informativa, para el reporte). */
+    public static String versionApp() {
+        return Config.get(DriverManager.esIOS() ? "browserstack.app.version" : "browserstack.android.app.version");
     }
 
     /** Capacidades "bstack:options" de la sesion. */
@@ -51,7 +57,7 @@ public final class BrowserStack {
         // Documentos y claves no deben quedar en claro en los logs de BrowserStack
         o.put("maskCommands", "setValues, getValues, setCookies, getCookies");
         o.put("idleTimeout", 300);
-        String appium = Config.get("browserstack.appium.version");
+        String appium = Config.get(DriverManager.esIOS() ? "browserstack.appium.version" : "browserstack.android.appium.version");
         if (!appium.isBlank()) {
             o.put("appiumVersion", appium);
         }

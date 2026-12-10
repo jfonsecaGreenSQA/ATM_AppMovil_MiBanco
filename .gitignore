@@ -20,3 +20,4 @@ config/emulador_actual.txt
 # Resultados sueltos de Allure (cada ejecucion guarda los suyos en ejecuciones/)
 allure-results/
 config/browserstack_ipa.txt
+config/browserstack_apk.txt

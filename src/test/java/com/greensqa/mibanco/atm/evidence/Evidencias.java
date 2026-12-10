@@ -74,9 +74,9 @@ public final class Evidencias {
         adjuntar(nombre, "text/plain", "txt", contenido.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** En iOS no se graba desde Appium: BrowserStack graba toda la sesion (ver {@link #sesionBrowserStack()}). */
+    /** En BrowserStack (iOS y Android remoto) no se graba desde Appium: BrowserStack graba toda la sesion. */
     public static void iniciarVideo() {
-        if (DriverManager.esIOS()) {
+        if (DriverManager.enBrowserStack()) {
             return;
         }
         grabando = true;
@@ -104,15 +104,16 @@ public final class Evidencias {
         }
     }
 
+    /** En BrowserStack no hay adb: el log del dispositivo se descarga de la sesion ({@link #archivosBrowserStack}). */
     public static void limpiarLogcat(String udid) {
-        if (DriverManager.esIOS()) {
+        if (DriverManager.enBrowserStack()) {
             return;
         }
         adb(udid, "logcat", "-c");
     }
 
     public static void logcat(String udid) {
-        if (DriverManager.esIOS()) {
+        if (DriverManager.enBrowserStack()) {
             return;
         }
         String log = adb(udid, "logcat", "-d", "-v", "time");
@@ -122,8 +123,8 @@ public final class Evidencias {
     }
 
     public static String versionApp(String udid, String paquete) {
-        if (DriverManager.esIOS()) {
-            return Config.get("browserstack.app.version");
+        if (DriverManager.enBrowserStack()) {
+            return BrowserStack.versionApp();
         }
         return adb(udid, "shell", "dumpsys", "package", paquete).lines().map(String::trim)
                 .filter(l -> l.startsWith("versionName=")).findFirst()
@@ -133,7 +134,7 @@ public final class Evidencias {
     /** Requiere iniciar Appium con --allow-insecure "*:get_server_logs" (lo hace el menu .bat). */
     public static void logServidorAppium() {
         // En BrowserStack el log de Appium queda en el dashboard de la sesion (enlace en la evidencia)
-        if (!DriverManager.activo() || DriverManager.esIOS()) {
+        if (!DriverManager.activo() || DriverManager.enBrowserStack()) {
             return;
         }
         try {
@@ -146,23 +147,23 @@ public final class Evidencias {
     }
 
     /**
-     * iOS: enlaces de la sesion en BrowserStack (video completo, logs del dispositivo y de Appium). Se llama con la
-     * sesion abierta; el video queda disponible al cerrarla.
+     * BrowserStack (iOS y Android remoto): enlaces de la sesion (video completo, logs del dispositivo y de Appium). Se
+     * llama con la sesion abierta; el video queda disponible al cerrarla.
      */
     public static void sesionBrowserStack() {
-        if (!DriverManager.activo() || !DriverManager.esIOS()) {
+        if (!DriverManager.activo() || !DriverManager.enBrowserStack()) {
             return;
         }
         String id = DriverManager.idSesion();
         String contenido = BrowserStack.detalleSesion(id).map(s -> "Sesion: " + id
-                + System.lineSeparator() + "Dispositivo: " + texto(s, "device") + " (iOS " + texto(s, "os_version") + ")"
+                + System.lineSeparator() + "Dispositivo: " + texto(s, "device") + " (" + sistema() + " " + texto(s, "os_version") + ")"
                 + System.lineSeparator() + "Dashboard publico (video, logs del dispositivo y de Appium): " + texto(s, "public_url")
                 + System.lineSeparator() + "Video: " + texto(s, "video_url")).orElse("Sesion: " + id + " (no se pudo consultar el detalle en BrowserStack)");
         texto("Sesion en BrowserStack", contenido);
     }
 
     /**
-     * iOS: video completo y logs (Appium y dispositivo) de la sesion de BrowserStack, descargados al cerrarla para que la
+     * BrowserStack: video completo y logs (Appium y dispositivo) de la sesion, descargados al cerrarla para que la
      * evidencia de cada caso los tenga como en Android, pase o falle. Los logs se enmascaran igual que el logcat.
      */
     public static void archivosBrowserStack(String idSesion) {
@@ -181,7 +182,11 @@ public final class Evidencias {
             System.err.println("[EVIDENCIA] El video de la sesion " + idSesion + " no estaba disponible");
         }
         logBrowserStack("Log del servidor Appium (BrowserStack)", texto(detalle.get(), "appium_logs_url"));
-        logBrowserStack("Log del dispositivo iOS (BrowserStack)", texto(detalle.get(), "device_logs_url"));
+        logBrowserStack("Log del dispositivo " + sistema() + " (BrowserStack)", texto(detalle.get(), "device_logs_url"));
+    }
+
+    private static String sistema() {
+        return DriverManager.esIOS() ? "iOS" : "Android";
     }
 
     /**

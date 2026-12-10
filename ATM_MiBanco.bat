@@ -22,9 +22,12 @@ set "CONTROL=control\Control_Ejecucion.xlsx"
 set "ARCHIVO_DISPOSITIVO=config\dispositivo_actual.txt"
 set "ALLURE_DIR=herramientas\allure-2.29.0"
 set "MAVEN_OPTS=-Xmx2g -Dfile.encoding=UTF-8"
-rem iOS en BrowserStack: IPA subido (nombre del archivo, para el reporte) y custom_id con que se sube
-set "ARCHIVO_IPA_BS=configrowserstack_ipa.txt"
+rem BrowserStack: app subida (nombre del archivo, para el reporte) y custom_id con que se sube; deben coincidir con
+rem browserstack.app y browserstack.android.app de ambiente.properties
+set "ARCHIVO_IPA_BS=config\browserstack_ipa.txt"
 set "BS_CUSTOM_ID=MiBancoQA_iOS"
+set "ARCHIVO_APK_BS=config\browserstack_apk.txt"
+set "BS_CUSTOM_ID_ANDROID=MiBancoQA_Android"
 rem Si el PATH trae %MAVEN_HOME%\bin sin expandir, cmd no encuentra mvn: se agrega explicitamente
 where mvn >nul 2>&1 || if defined MAVEN_HOME if exist "%MAVEN_HOME%\bin\mvn.cmd" set "PATH=%MAVEN_HOME%\bin;%PATH%"
 
@@ -39,6 +42,8 @@ if not "%~1"=="" (
     if "%~1"=="6" call :prerrequisitos
     if "%~1"=="7" call :subir_ipa
     if "%~1"=="8" call :ejecutar_ios
+    if "%~1"=="9" call :subir_apk
+    if "%~1"=="10" call :ejecutar_android_bs
     exit /b
 )
 
@@ -48,17 +53,22 @@ call :leer_dispositivo
 echo ==================================================================
 echo     AUTOMATIZACION APP MOVIL MI BANCO              GreenSQA
 echo ==================================================================
-echo   Dispositivo seleccionado: !DISPOSITIVO!
+echo   Dispositivo Android local seleccionado: !DISPOSITIVO!
 echo ------------------------------------------------------------------
 echo   1. Abrir archivo de control
+echo   ------------- Android local: emulador o dispositivo fisico -------
 echo   2. Inicializar ambiente (Emulador + Appium)
-echo   3. Inicializar solo Appium y reconocer dispositivo conectado
-echo   4. Ejecutar pruebas
-echo   5. Consultar reporte
-echo   6. Verificar prerrequisitos
-echo   ------------------- iOS (BrowserStack) -------------------------
+echo   3. Inicializar solo Appium y reconocer dispositivo fisico (USB)
+echo   4. Ejecutar pruebas en Android local (dispositivo seleccionado)
+echo   ------------- Android en BrowserStack ----------------------------
+echo   9. Subir APK a BrowserStack
+echo  10. Ejecutar pruebas en Android (BrowserStack)
+echo   ------------- iOS en BrowserStack --------------------------------
 echo   7. Subir IPA a BrowserStack
 echo   8. Ejecutar pruebas en iOS (BrowserStack)
+echo   ------------- Resultados y ambiente ------------------------------
+echo   5. Consultar reporte
+echo   6. Verificar prerrequisitos
 echo   0. Salir
 echo ------------------------------------------------------------------
 set "OPCION="
@@ -71,6 +81,8 @@ if "%OPCION%"=="5" call :consultar_reporte & goto menu
 if "%OPCION%"=="6" call :prerrequisitos & goto menu
 if "%OPCION%"=="7" call :subir_ipa & goto menu
 if "%OPCION%"=="8" call :ejecutar_ios & goto menu
+if "%OPCION%"=="9" call :subir_apk & goto menu
+if "%OPCION%"=="10" call :ejecutar_android_bs & goto menu
 if "%OPCION%"=="0" exit /b 0
 goto menu
 
@@ -330,8 +342,8 @@ if !MEM_LIBRE_MB! lss 2048 (
 )
 echo Recuerde: guarde y cierre el archivo de control y el listado de clientes antes de continuar.
 pause
-echo Ejecutando pruebas en !DISPOSITIVO! ...
-call mvn -q -B -Ddevice.udid=!DISPOSITIVO! clean test-compile exec:java
+echo Ejecutando pruebas en Android local ^(!DISPOSITIVO!^) ...
+call mvn -q -B -Dplataforma=android -Dandroid.ejecucion=local -Ddevice.udid=!DISPOSITIVO! clean test-compile exec:java
 if errorlevel 2 (
     echo.
     echo *** EJECUCION DETENIDA POR INDISPONIBILIDAD DEL SISTEMA ***
@@ -426,7 +438,13 @@ if exist "%ALLURE_DIR%\bin\allure.bat" (
 if exist "%CONTROL%" (echo   [OK]    Archivo de control) else (echo   [FALTA] %CONTROL%)
 if exist "datos\pool_clientes.xlsx" (echo   [OK]    Listado de clientes) else (echo   [FALTA] datos\pool_clientes.xlsx)
 call :credenciales_browserstack
-if defined BROWSERSTACK_ACCESS_KEY (echo   [OK]    Credenciales de BrowserStack ^(variables de entorno^)) else (echo   [FALTA] Variables BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY ^(solo iOS^))
+if defined BROWSERSTACK_ACCESS_KEY (echo   [OK]    Credenciales de BrowserStack ^(variables de entorno^)) else (echo   [FALTA] Variables BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY ^(solo BrowserStack^))
+if exist "%ARCHIVO_APK_BS%" (
+    set /p APK_BS=<"%ARCHIVO_APK_BS%"
+    echo   [OK]    APK subido a BrowserStack: !APK_BS!
+) else (
+    echo   [FALTA] APK en BrowserStack ^(opcion 9, solo Android en BrowserStack^)
+)
 if exist "%ARCHIVO_IPA_BS%" (
     set /p IPA_BS=<"%ARCHIVO_IPA_BS%"
     echo   [OK]    IPA subido a BrowserStack: !IPA_BS!
@@ -436,8 +454,24 @@ if exist "%ARCHIVO_IPA_BS%" (
 pause
 exit /b
 
-rem ================== 7. Subir IPA a BrowserStack ==================
+rem ================== 7 y 9. Subir IPA o APK a BrowserStack ==================
 :subir_ipa
+rem IPA mas reciente de la raiz del proyecto (los binarios no se versionan)
+set "APP_BS="
+for /f "delims=" %%f in ('dir /b /o-d "*.ipa" 2^>nul') do if not defined APP_BS set "APP_BS=%%f"
+call :subir_app IPA "%BS_CUSTOM_ID%" "%ARCHIVO_IPA_BS%" iOS
+exit /b
+
+:subir_apk
+rem Se prefiere el APK debug mas reciente (como en el emulador): es el que se usa en las pruebas de QA
+set "APP_BS="
+for /f "delims=" %%f in ('dir /b /o-d "*debug*.apk" 2^>nul') do if not defined APP_BS set "APP_BS=%%f"
+for /f "delims=" %%f in ('dir /b /o-d "*.apk" 2^>nul') do if not defined APP_BS set "APP_BS=%%f"
+call :subir_app APK "%BS_CUSTOM_ID_ANDROID%" "%ARCHIVO_APK_BS%" Android
+exit /b
+
+rem %1 tipo (IPA/APK), %2 custom_id, %3 archivo donde se anota lo subido, %4 plataforma; APP_BS = archivo a subir
+:subir_app
 call :credenciales_browserstack
 if not defined BROWSERSTACK_ACCESS_KEY (
     echo Faltan las variables de entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY del usuario de Windows.
@@ -445,61 +479,77 @@ if not defined BROWSERSTACK_ACCESS_KEY (
     pause
     exit /b
 )
-rem IPA mas reciente de la raiz del proyecto (los binarios no se versionan)
-set "IPA="
-for /f "delims=" %%f in ('dir /b /o-d "*.ipa" 2^>nul') do if not defined IPA set "IPA=%%f"
-if not defined IPA (
-    echo No hay ningun archivo .ipa en la carpeta del proyecto. Copie alli el IPA de QA entregado por Desarrollo.
+if not defined APP_BS (
+    echo No hay ningun %1 en la carpeta del proyecto. Copie alli el %1 de QA entregado por Desarrollo.
     pause
     exit /b
 )
-echo IPA mas reciente: !IPA!
+echo %1 mas reciente: !APP_BS!
 set "RESP="
-set /p "RESP=Desea subirlo a BrowserStack como %BS_CUSTOM_ID%? (S/N): "
+set /p "RESP=Desea subirlo a BrowserStack como %~2? (S/N): "
 if /i not "!RESP!"=="S" exit /b
-echo Subiendo !IPA! ... ^(puede tardar unos minutos^)
-curl -s -u "%BROWSERSTACK_USERNAME%:%BROWSERSTACK_ACCESS_KEY%" -X POST "https://api-cloud.browserstack.com/app-automate/upload" -F "file=@!IPA!" -F "custom_id=%BS_CUSTOM_ID%" -o "%TEMP%s_subida.json"
-findstr /c:"app_url" "%TEMP%s_subida.json" >nul
+echo Subiendo !APP_BS! ... ^(puede tardar unos minutos^)
+curl -s -u "%BROWSERSTACK_USERNAME%:%BROWSERSTACK_ACCESS_KEY%" -X POST "https://api-cloud.browserstack.com/app-automate/upload" -F "file=@!APP_BS!" -F "custom_id=%~2" -o "%TEMP%\bs_subida.json"
+findstr /c:"app_url" "%TEMP%\bs_subida.json" >nul
 if errorlevel 1 (
-    echo No se pudo subir el IPA. Respuesta de BrowserStack:
-    type "%TEMP%s_subida.json"
+    echo No se pudo subir el %1. Respuesta de BrowserStack:
+    type "%TEMP%\bs_subida.json"
     echo.
 ) else (
-    (echo !IPA!)>"%ARCHIVO_IPA_BS%"
-    echo IPA subido. Las ejecuciones iOS usaran !IPA! ^(custom_id %BS_CUSTOM_ID%^).
+    (echo !APP_BS!)>"%~3"
+    echo %1 subido. Las ejecuciones en %4 ^(BrowserStack^) usaran !APP_BS! ^(custom_id %~2^).
 )
-del "%TEMP%s_subida.json" >nul 2>&1
+del "%TEMP%\bs_subida.json" >nul 2>&1
 pause
 exit /b
 
 rem ================== 8. Ejecutar en iOS (BrowserStack) ==================
 :ejecutar_ios
+if not exist "%ARCHIVO_IPA_BS%" (
+    echo Primero suba el IPA a BrowserStack ^(opcion 7^).
+    pause
+    exit /b
+)
+set /p APP_BS=<"%ARCHIVO_IPA_BS%"
+echo IPA en BrowserStack: !APP_BS!
+echo Casos disponibles en iOS: registro, login, Home, productos y detalle de cuenta.
+echo Los demas casos marcados con SI quedan NO EJECUTADA con el motivo en el control de resultados.
+call :ejecutar_browserstack "-Dplataforma=ios" "-Dbrowserstack.app.version=!APP_BS!" iOS
+exit /b
+
+rem ================== 10. Ejecutar en Android (BrowserStack) ==================
+:ejecutar_android_bs
+if not exist "%ARCHIVO_APK_BS%" (
+    echo Primero suba el APK a BrowserStack ^(opcion 9^).
+    pause
+    exit /b
+)
+set /p APP_BS=<"%ARCHIVO_APK_BS%"
+echo APK en BrowserStack: !APP_BS!
+echo En BrowserStack no hay adb: los SMS del registro ^(38499 y su par CE^) y el skeleton ^(38698^) quedan NO EJECUTADA;
+echo ejecutelos en Android local ^(opcion 4^).
+call :ejecutar_browserstack "-Dplataforma=android -Dandroid.ejecucion=browserstack" "-Dbrowserstack.android.app.version=!APP_BS!" Android
+exit /b
+
+rem %1 propiedades de plataforma, %2 version de la app (entre comillas), %3 nombre de la plataforma
+:ejecutar_browserstack
 call :credenciales_browserstack
 if not defined BROWSERSTACK_ACCESS_KEY (
     echo Faltan las variables de entorno BROWSERSTACK_USERNAME y BROWSERSTACK_ACCESS_KEY ^(ver opcion 6^).
     pause
     exit /b
 )
-if not exist "%ARCHIVO_IPA_BS%" (
-    echo Primero suba el IPA a BrowserStack ^(opcion 7^).
-    pause
-    exit /b
-)
-set /p IPA_BS=<"%ARCHIVO_IPA_BS%"
-echo IPA en BrowserStack: !IPA_BS!
-echo Casos disponibles en iOS: login, encabezado, accesos, menu, banner y productos del Home.
-echo Los demas casos marcados con SI quedan NO EJECUTADA con el motivo en el control de resultados.
 echo Recuerde: guarde y cierre el archivo de control y el listado de clientes antes de continuar.
 pause
-echo Ejecutando pruebas en iOS ^(BrowserStack^) ...
-call mvn -q -B -Dplataforma=ios "-Dbrowserstack.app.version=!IPA_BS!" clean test-compile exec:java
+echo Ejecutando pruebas en %3 ^(BrowserStack^) ...
+call mvn -q -B %~1 %2 clean test-compile exec:java
 if errorlevel 2 (
     echo.
     echo *** EJECUCION DETENIDA POR INDISPONIBILIDAD DEL SISTEMA ***
     echo Las filas no ejecutadas quedaron PENDIENTE. Vuelva a ejecutar en otra oportunidad.
 )
 echo.
-echo Video y logs de cada iteracion: enlace "Sesion en BrowserStack" en la evidencia.
+echo Video y logs de cada iteracion: adjuntos en la evidencia y en el dashboard de BrowserStack.
 call :ultima_ejecucion
 if defined ULTIMA (
     set "RESP="

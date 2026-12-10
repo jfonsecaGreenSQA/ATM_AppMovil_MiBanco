@@ -50,7 +50,7 @@ public class Hooks {
     @After
     public void despuesDeLaIteracion(Scenario escenario) {
         Iteracion it = ContextoIteracion.actual();
-        String sesionIOS = DriverManager.activo() && DriverManager.esIOS() ? DriverManager.idSesion() : null;
+        String sesionBrowserStack = DriverManager.activo() && DriverManager.enBrowserStack() ? DriverManager.idSesion() : null;
         try {
             if (DriverManager.activo()) {
                 // Un paso pudo fallar por el aviso (p. ej. una espera que no se cumplio): se reclasifica
@@ -69,12 +69,12 @@ public class Hooks {
             DriverManager.cerrar();
         }
         // El video de BrowserStack se completa al cerrar la sesion
-        Evidencias.archivosBrowserStack(sesionIOS);
+        Evidencias.archivosBrowserStack(sesionBrowserStack);
     }
 
-    /** iOS: deja el resultado en el dashboard de BrowserStack y los enlaces de la sesion en la evidencia. */
+    /** BrowserStack: deja el resultado en el dashboard y los enlaces de la sesion en la evidencia. */
     private void cerrarSesionBrowserStack(Iteracion it, Scenario escenario) {
-        if (!DriverManager.esIOS()) {
+        if (!DriverManager.enBrowserStack()) {
             return;
         }
         try {
@@ -127,6 +127,12 @@ public class Hooks {
             if (DriverManager.esIOS()) {
                 info.put("Dispositivo", DriverManager.capacidad("deviceName") + " (BrowserStack)");
                 info.put("Version.iOS", DriverManager.capacidad("platformVersion"));
+                info.put("Version.App", Evidencias.versionApp(null, DriverManager.paquete()));
+                return;
+            }
+            if (DriverManager.esAndroidBrowserStack()) {
+                info.put("Dispositivo", DriverManager.capacidad("deviceName") + " (BrowserStack)");
+                info.put("Version.Android", DriverManager.capacidad("platformVersion"));
                 info.put("Version.App", Evidencias.versionApp(null, DriverManager.paquete()));
                 return;
             }

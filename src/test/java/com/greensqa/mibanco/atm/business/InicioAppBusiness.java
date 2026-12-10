@@ -22,8 +22,8 @@ public class InicioAppBusiness {
         } else {
             Allure.step("La app no estaba en primer plano: se abrio");
         }
-        // En iOS (BrowserStack) cada sesion instala y abre la app: esta en primer plano pero aun cargando el WebView
-        boolean recienAbierta = !enPrimerPlano || DriverManager.esIOS();
+        // En BrowserStack cada sesion instala la app: recien abierta, aun cargando el WebView
+        boolean recienAbierta = !enPrimerPlano || DriverManager.enBrowserStack();
         if (bienvenida.estaVisible(recienAbierta ? carga : Config.segundos("espera.pantalla.actual.segundos"))) {
             return true;
         }

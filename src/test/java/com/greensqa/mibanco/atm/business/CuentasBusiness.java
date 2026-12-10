@@ -15,6 +15,7 @@ import com.greensqa.mibanco.atm.screens.Pantallas;
 import com.greensqa.mibanco.atm.screens.ProductoHome;
 import io.qameta.allure.Allure;
 import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.support.ui.FluentWait;
 
 import java.io.IOException;
@@ -121,6 +122,9 @@ public class CuentasBusiness {
         if (DriverManager.esIOS()) {
             return descargarComprobanteIOS(datos);
         }
+        if (DriverManager.esAndroidBrowserStack()) {
+            return descargarComprobanteAndroidBrowserStack(datos);
+        }
         String udid = DriverManager.udid();
         String ruta = Config.get("comprobante.descarga.ruta").replace("{numero}", datos.comprobante());
         long antes = ArchivosDispositivo.modificado(udid, ruta).orElse(-1);
@@ -169,6 +173,33 @@ public class CuentasBusiness {
         }
         boolean borrado = ArchivosIOS.borrar(ruta);
         return new ComprobanteDescargado(aviso.orElse(""), ruta, imagen.length > 0, imagen, borrado);
+    }
+
+    /**
+     * Android en BrowserStack: sin adb, la imagen se lee con Appium (pull_file). El celular empieza cada sesion con la
+     * app recien instalada, asi que si el archivo aparece lo guardo esta descarga; BrowserStack borra el celular al
+     * cerrar la sesion.
+     */
+    private ComprobanteDescargado descargarComprobanteAndroidBrowserStack(DetalleTransaccionScreen.Datos datos) {
+        String ruta = Config.get("comprobante.descarga.ruta").replace("{numero}", datos.comprobante());
+        transaccion().descargar();
+        Optional<String> aviso = transaccion().avisoDescarga(Config.segundos("espera.segundos"));
+        byte[] imagen;
+        try {
+            imagen = new FluentWait<>(ruta).withTimeout(Config.segundos("espera.segundos")).pollingEvery(Duration.ofSeconds(1))
+                    .until(r -> {
+                        try {
+                            byte[] b = DriverManager.android().pullFile(r);
+                            return b != null && b.length > 0 ? b : null;
+                        } catch (WebDriverException e) {
+                            return null;
+                        }
+                    });
+        } catch (TimeoutException e) {
+            imagen = new byte[0];
+        }
+        Allure.step("BrowserStack borra el celular al cerrar la sesion: el comprobante no queda en el dispositivo");
+        return new ComprobanteDescargado(aviso.orElse(""), ruta, imagen.length > 0, imagen, true);
     }
 
     /**
