@@ -40,7 +40,8 @@ public class RegistroDocumentoAndroid extends PantallaAndroid implements Registr
 
     @Override
     public void continuar() {
-        tocar(CONTINUAR);
+        // Se repite tras el aviso de indisponibilidad (ver tocarConPosicionConocida)
+        tocarConPosicionConocida(CONTINUAR);
     }
 
     @Override

@@ -56,6 +56,10 @@ public class RegistroBusiness {
             String aviso = documento.textoAviso();
             Evidencias.captura("Aviso: " + aviso);
             if (respuesta == RespuestaDocumento.OTRO_AVISO) {
+                if (Pantallas.indisponibilidad().avisoVisible().isPresent()) {
+                    throw new AssertionError("El aviso de indisponibilidad persistio tras los reintentos al continuar"
+                            + " con el documento: " + aviso);
+                }
                 throw new AssertionError("La app mostro un aviso inesperado al continuar: " + aviso);
             }
             PoolClientes.get().actualizar(it.tipoDocumento(), numero, PoolClientes.Estado.YA_REGISTRADO_PREVIO, null,

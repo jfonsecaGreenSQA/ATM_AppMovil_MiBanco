@@ -31,16 +31,26 @@ import java.util.stream.Collectors;
  */
 public final class PoolClientes {
 
-    public enum Estado { DISPONIBLE, EN_USO, REGISTRADO, YA_REGISTRADO_PREVIO, FALLIDO }
+    /**
+     * RESERVADO: cliente entregado por QA para casos concretos (productos, movimientos, SMS) sin clave conocida. La
+     * automatizacion no lo toma para registro ni lo depura; pasa a REGISTRADO cuando se obtiene su clave (p. ej. con la
+     * recuperacion de clave indicando su documento en el control).
+     */
+    public enum Estado { DISPONIBLE, EN_USO, REGISTRADO, YA_REGISTRADO_PREVIO, FALLIDO, RESERVADO }
 
     /** Cliente registrado con su clave, para los casos que ingresan a la app. */
     public record ClienteRegistrado(String numero, String clave) {
     }
 
+    /**
+     * PRODUCTOS_HOME: productos que el cliente mostro en el Home (los escribe la automatizacion). PRODUCTOS_QA: productos
+     * que QA informo al entregar el cliente; la automatizacion solo los lee, asi queda a la vista si el Home no los muestra.
+     */
     private static final int TIPO = 0, NUMERO = 1, ESTADO = 3, CLAVE = 4, FECHA = 5, CASO = 6, OBS = 7, LINEA_SMS = 8,
-            PRODUCTOS_HOME = 9;
+            PRODUCTOS_HOME = 9, PRODUCTOS_QA = 10;
     /** Encabezados de columnas agregadas despues de la version inicial del listado; se crean si faltan. */
-    private static final Map<Integer, String> ENCABEZADOS_NUEVOS = Map.of(LINEA_SMS, "LINEA_SMS", PRODUCTOS_HOME, "PRODUCTOS_HOME");
+    private static final Map<Integer, String> ENCABEZADOS_NUEVOS = Map.of(LINEA_SMS, "LINEA_SMS", PRODUCTOS_HOME, "PRODUCTOS_HOME",
+            PRODUCTOS_QA, "PRODUCTOS_QA");
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     /** Valor de PRODUCTOS_HOME cuando el cliente ya se reviso y no mostro ningun producto conocido. */
     private static final String NINGUNO = "NINGUNO";
@@ -106,12 +116,14 @@ public final class PoolClientes {
 
     /**
      * Clientes REGISTRADO con clave candidatos para un producto del Home, en orden de preferencia: primero los que ya
-     * mostraron el producto (PRODUCTOS_HOME), luego los que aun no se han revisado (PRODUCTOS_HOME vacio). Dentro de
-     * cada grupo, los que no tienen LINEA_SMS primero. Los revisados que no tienen el producto se excluyen.
+     * mostraron el producto (PRODUCTOS_HOME), luego los que aun no se han revisado (PRODUCTOS_HOME vacio), y entre estos
+     * primero los que QA informo con el producto (PRODUCTOS_QA). Los que tienen LINEA_SMS van al final. Los revisados
+     * que no mostraron el producto se excluyen aunque QA lo haya informado: la diferencia queda en las dos columnas.
      */
     public synchronized List<ClienteRegistrado> registradosParaProducto(TipoDocumento tipo, TipoProducto producto) {
         cargar();
         List<ClienteRegistrado> conProducto = new ArrayList<>();
+        List<ClienteRegistrado> informadosPorQa = new ArrayList<>();
         List<ClienteRegistrado> sinRevisar = new ArrayList<>();
         List<ClienteRegistrado> conLinea = new ArrayList<>();
         for (int r = 1; r <= hoja.getLastRowNum(); r++) {
@@ -129,10 +141,11 @@ public final class PoolClientes {
             } else if (productos.contains(producto.name())) {
                 conProducto.add(cliente);
             } else if (productos.isEmpty()) {
-                sinRevisar.add(cliente);
+                (informadoPorQa(row, producto) ? informadosPorQa : sinRevisar).add(cliente);
             }
         }
         List<ClienteRegistrado> candidatos = new ArrayList<>(conProducto);
+        candidatos.addAll(informadosPorQa);
         candidatos.addAll(sinRevisar);
         candidatos.addAll(conLinea);
         return candidatos;
@@ -274,7 +287,14 @@ public final class PoolClientes {
     }
 
     private Set<String> productosDe(Row row) {
-        String valor = texto(row, PRODUCTOS_HOME);
+        return lista(texto(row, PRODUCTOS_HOME));
+    }
+
+    private boolean informadoPorQa(Row row, TipoProducto producto) {
+        return lista(texto(row, PRODUCTOS_QA)).contains(producto.name());
+    }
+
+    private static Set<String> lista(String valor) {
         if (valor.isEmpty()) {
             return Set.of();
         }

@@ -26,7 +26,10 @@ public class IndisponibilidadAndroid extends PantallaAndroid implements Indispon
         try {
             String titulo = textoDe(TITULO);
             String descripcion = textoDe(DESCRIPCION);
-            if (titulo.startsWith(TITULO_INDISPONIBILIDAD) || descripcion.contains(TEXTO_INDISPONIBILIDAD)) {
+            // Variante del 10/12/2026: el texto viene en el titulo ("No es posible atender tu solicitud por este
+            // canal" + "Por favor, vuelve a intentarlo..."), como ya se reconoce en iOS
+            if (titulo.startsWith(TITULO_INDISPONIBILIDAD) || titulo.contains(TEXTO_INDISPONIBILIDAD)
+                    || descripcion.contains(TEXTO_INDISPONIBILIDAD)) {
                 return Optional.of((titulo + ". " + descripcion).trim());
             }
         } catch (WebDriverException e) {

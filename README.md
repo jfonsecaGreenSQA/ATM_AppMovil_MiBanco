@@ -113,12 +113,12 @@ Evidencia en BrowserStack: captura y árbol de UI de cada paso (igual que en loc
 
 Comprobante en iOS (39572, 39573): **Descargar** guarda `comprobante-<número>.png` en la carpeta Documents de la app (el IPA tiene `UIFileSharingEnabled`); la automatización lo lee con Appium, lo adjunta a la evidencia y lo borra (`comprobante.descarga.ruta.ios`). **Compartir** abre la hoja de iOS con el nombre del archivo y su tipo ("PNG Image"); se cierra con "Close" sin elegir app y de ella solo se guarda la captura recortada hasta el encabezado.
 
-**Casos disponibles en iOS:** registro (38498, 38502), recuperación de clave (38529, 38526; aprobada el 10/12/2026), login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710), productos del Home (38702, 38705 a 38709, 39561 a 39565) y detalle de cuenta, movimientos y comprobante (39566 a 39573). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
+**Casos disponibles en iOS:** registro (38498, 38502), login (38519, 38520), encabezado (38699, 38700), accesos y menú (38703, 38704, 38711), banner (38710), productos del Home (38702, 38705 a 38709, 39561 a 39565) y detalle de cuenta, movimientos y comprobante (39566 a 39573). Los demás casos marcados con `SI` quedan **NO EJECUTADA** con el motivo "Caso aun no disponible en iOS":
 
 | Caso | Pendiente para iOS |
 |---|---|
 | 38698 skeleton | El IPA de QA no permite el contexto WEBVIEW (no es un build de desarrollo). Se solicitó a Desarrollo un IPA Debug exportado como Development |
-| SMS (38499, 38503) | Los SMS no se pueden leer en BrowserStack |
+| SMS y recuperación de clave | Recuperación: Page Objects por explorar en BrowserStack. Los SMS no se pueden leer en BrowserStack |
 
 **Cómo se automatiza iOS.** Sin el contexto WEBVIEW se usa el árbol nativo de accesibilidad (XCUITest). Los `id` del HTML no se exponen: los elementos se ubican por su nombre accesible (texto o aria-label), los campos por su tipo (`TextField`, `SecureTextField`) y el selector de tipo de documento por su posición respecto al campo del número. Los textos de las tarjetas pueden venir con `visible="false"` aunque se vean, por eso `HomeIOS` lee el árbol por posición y no por visibilidad.
 
@@ -155,6 +155,7 @@ Fuente única de los clientes usados en las pruebas (hoja **Clientes**). Reglas:
 | REGISTRADO | Registrado por la automatización; la columna CLAVE guarda su clave (sirve para login) |
 | YA_REGISTRADO_PREVIO | Ya estaba registrado antes; se depura al final de cada ejecución |
 | FALLIDO | La iteración falló sin confirmar el registro, o la app rechazó la clave guardada ("Datos incorrectos"); no se reutiliza automáticamente |
+| RESERVADO | Entregado por QA para casos concretos (productos, movimientos, SMS) sin clave conocida. No se usa para registro ni se depura; pasa a REGISTRADO al obtener su clave con la recuperación de clave (indicando su documento en el control) |
 
 Cada cambio de estado se guarda de inmediato porque el registro de un cliente es irrepetible.
 
@@ -165,6 +166,8 @@ La recuperación de clave (`AUTO`) toma el mismo cliente REGISTRADO que el login
 ### Productos del Home (columna `PRODUCTOS_HOME`)
 
 No todos los clientes tienen todos los productos. Cada vez que un cliente entra al Home (login, casos del Home o de productos), la automatización guarda en `PRODUCTOS_HOME` los productos que mostró (`AHORRO,PRESTAMO,ROTATIVO,PRE_APROBADO`, o `NINGUNO`). En los casos de productos con `AUTO` se toma primero un cliente que ya mostró el producto y luego los que aún no se han revisado, hasta `productos.max.clientes` (3). Si la app rechaza la clave de un candidato ("Datos incorrectos"), queda FALLIDO (como en cualquier ingreso) y se prueba con otro, sin llegar al tercer intento que bloquea el acceso. Si ninguno tiene el producto, la fila falla con "Dato no apto".
+
+La columna `PRODUCTOS_QA` guarda los productos que QA informó al entregar el cliente; la automatización solo la lee y nunca la cambia. Entre los clientes aún no revisados se prueban primero los que QA informó con el producto. Si el Home de un cliente no muestra un producto que QA informó, la diferencia queda a la vista entre `PRODUCTOS_QA` y `PRODUCTOS_HOME` (observado el 10/12/2026: rotativo y cuenta corriente informados que el Home no muestra).
 
 ### Casos de SMS
 
@@ -191,7 +194,7 @@ Cada ejecución crea `ejecuciones/AAAAMMDD_HHMMSS/` con:
 | OMITIDA | `Ejecutar` distinto de `SI` |
 | NO EJECUTADA | La fila no cumple las reglas del caso (dato inválido, caso no construido, IdPrueba duplicado) |
 
-**Indisponibilidad del sistema:** el backend devuelve de forma intermitente el aviso "Validación fallida. No es posible atender tu solicitud por este canal". Las acciones que llaman al banco (Continuar con el documento, Validar OTP, Continuar en la clave e Ingresar) aceptan el aviso y repiten la acción hasta `indisponibilidad.reintentos` (2) veces; en el login se vuelve a escribir la clave, porque el aviso la borra. Si el aviso persiste, la iteración queda **FALLIDA por indisponibilidad** con evidencia y el cliente del listado vuelve a DISPONIBLE. Al llegar a `indisponibilidad.max.iteraciones` (2) iteraciones fallidas por indisponibilidad se detiene la ejecución y el resto queda PENDIENTE.
+**Indisponibilidad del sistema:** el backend devuelve de forma intermitente el aviso "Validación fallida. No es posible atender tu solicitud por este canal". Las acciones que llaman al banco (Continuar con el documento, Validar OTP, Continuar en la clave e Ingresar) aceptan el aviso y repiten la acción hasta `indisponibilidad.reintentos` (2) veces; en el login se vuelve a escribir la clave, porque el aviso la borra. También se reconoce la variante con el texto en el título ("No es posible atender tu solicitud por este canal. Por favor, vuelve a intentarlo…"). En Android, al cerrar el aviso el WebView a veces deja de publicar el formulario en el árbol de UI: si el botón Continuar del documento (registro o recuperación) no aparece, se toca la posición donde se tocó la primera vez. Si el aviso persiste, la iteración queda **FALLIDA por indisponibilidad** con evidencia y el cliente del listado vuelve a DISPONIBLE. Al llegar a `indisponibilidad.max.iteraciones` (2) iteraciones fallidas por indisponibilidad se detiene la ejecución y el resto queda PENDIENTE.
 
 Código de salida: `0` sin fallas, `1` con fallas, `2` detenida por indisponibilidad.
 

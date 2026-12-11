@@ -3,6 +3,7 @@ package com.greensqa.mibanco.atm.screens.android;
 import com.greensqa.mibanco.atm.config.Config;
 import com.greensqa.mibanco.atm.driver.DriverManager;
 import io.appium.java_client.AppiumBy;
+import io.qameta.allure.Allure;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.android.nativekey.AndroidKey;
 import io.appium.java_client.android.nativekey.KeyEvent;
@@ -23,6 +24,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +33,8 @@ import java.util.Map;
  * los id del HTML se exponen como resource-id sin prefijo de paquete, por eso se ubican con UiSelector.
  */
 abstract class PantallaAndroid {
+
+    private final Map<By, Rectangle> posicionesConocidas = new HashMap<>();
 
     protected AndroidDriver driver() {
         return DriverManager.android();
@@ -80,6 +84,33 @@ abstract class PantallaAndroid {
      */
     protected void tocar(WebElement elemento) {
         driver().executeScript("mobile: clickGesture", Map.of("elementId", ((RemoteWebElement) elemento).getId()));
+    }
+
+    /**
+     * Toca un boton que se vuelve a tocar tras un aviso (reintento por indisponibilidad). Al cerrar el aviso el WebView
+     * a veces deja de publicar el formulario en el arbol de UI: solo queda el titulo "Ingresa a Mibanco", aunque el
+     * boton se ve en pantalla (observado el 10/12/2026 en el documento del registro, emulador y BrowserStack). El
+     * formulario no cambia de lugar, asi que si el boton no aparece se toca la posicion donde se toco la vez anterior.
+     * La posicion se recuerda por instancia del Page Object, nunca entre pantallas distintas.
+     */
+    protected void tocarConPosicionConocida(By by) {
+        Rectangle conocida = posicionesConocidas.get(by);
+        if (conocida == null) {
+            WebElement e = new WebDriverWait(driver(), espera()).until(ExpectedConditions.elementToBeClickable(by));
+            posicionesConocidas.put(by, e.getRect());
+            tocar(e);
+            return;
+        }
+        try {
+            WebElement e = new WebDriverWait(driver(), Config.segundos("espera.elemento.webview.segundos"))
+                    .until(ExpectedConditions.elementToBeClickable(by));
+            posicionesConocidas.put(by, e.getRect());
+            tocar(e);
+        } catch (TimeoutException e) {
+            Allure.step("El boton no estaba en el arbol de UI tras cerrar el aviso; se toco su posicion anterior");
+            driver().executeScript("mobile: clickGesture", Map.of(
+                    "x", conocida.x + conocida.width / 2, "y", conocida.y + conocida.height / 2));
+        }
     }
 
     protected void escribir(By by, String valor) {
