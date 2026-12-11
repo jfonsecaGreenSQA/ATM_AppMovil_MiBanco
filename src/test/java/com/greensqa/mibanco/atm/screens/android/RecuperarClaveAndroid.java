@@ -30,9 +30,8 @@ public class RecuperarClaveAndroid extends PantallaAndroid implements RecuperarC
 
     @Override
     public void seleccionarTipoDocumento(TipoDocumento tipo) {
-        tocar(TIPO_DOCUMENTO);
-        // Igual que en el registro, el <select> HTML se muestra como dialogo nativo de Android
-        tocar(uiSelector("new UiSelector().resourceId(\"android:id/text1\").text(\"" + tipo.textoEnApp() + "\")"));
+        // El <select> HTML se muestra como dialogo nativo de Android
+        elegirEnSelectorNativo(TIPO_DOCUMENTO, tipo.textoEnApp());
     }
 
     @Override

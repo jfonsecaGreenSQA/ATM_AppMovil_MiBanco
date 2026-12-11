@@ -58,6 +58,7 @@ public class HomeIOS extends PantallaIOS implements HomeScreen {
     private static final String NUEVA_PESTANA = "(se abre en una nueva pestaña)";
     private static final String BANNER_PRE_APROBADO = "Tienes un crédito pre-aprobado";
     private static final String OCULTAR_MONTOS = "Ocultar montos";
+    private static final List<String> TITULOS_CREDITO = List.of("Cupo rotativo", "Crédito rotativo", "Préstamos");
     private static final int MAX_DESLIZAMIENTOS = 5;
     private static final int MAX_PASOS_PRODUCTOS = 20;
 
@@ -134,16 +135,18 @@ public class HomeIOS extends PantallaIOS implements HomeScreen {
     }
 
     /**
-     * Lee los productos del arbol de UI y avanza la pagina hasta que el arbol no cambie. A diferencia de Android, el
-     * WKWebView expone todas las diapositivas del carrusel de cuentas (las que estan fuera de pantalla con x fuera del
-     * rango visible): no hace falta recorrerlo.
+     * Lee los productos del arbol de UI: primero recorre el carrusel de cuentas y luego avanza la pagina hasta que el
+     * arbol no cambie. El 07/12/2026 el WKWebView exponia todas las diapositivas del carrusel, pero el 11/12/2026
+     * (cliente 96**04, "1 of 3") solo expuso la que estaba en pantalla y no se vio su cuenta corriente, que Android si
+     * mostro. Por eso se desliza el carrusel y al final se vuelve a la primera diapositiva.
      */
     @Override
     public List<ProductoHome> productos() {
         esperarProductosCargados();
         Set<ProductoHome> productos = new LinkedHashSet<>();
-        String anterior = "";
         esperarPantallaQuieta();
+        productos.addAll(cuentasDelCarrusel());
+        String anterior = "";
         for (int i = 0; i <= MAX_PASOS_PRODUCTOS; i++) {
             String fuente = driver().getPageSource();
             if (fuente.equals(anterior)) {
@@ -155,6 +158,39 @@ public class HomeIOS extends PantallaIOS implements HomeScreen {
             esperarPantallaQuieta();
         }
         return sinParciales(productos);
+    }
+
+    /** Productos de cada diapositiva de "Tus cuentas"; deja el carrusel en la primera diapositiva. */
+    private List<ProductoHome> cuentasDelCarrusel() {
+        int ancho = pantalla().width;
+        String fuente = driver().getPageSource();
+        List<ProductoHome> cuentas = new ArrayList<>(leerProductos(fuente));
+        int total = diapositivaVisible(fuente, REGION_CUENTAS, ancho).map(e -> {
+            Matcher m = DIAPOSITIVA.matcher(nombre(e));
+            return m.matches() ? Integer.parseInt(m.group(2)) : 1;
+        }).orElse(1);
+        int avances = 0;
+        for (int i = 1; i < total; i++) {
+            Optional<Element> visible = diapositivaVisible(fuente, REGION_CUENTAS, ancho);
+            if (visible.isEmpty()) {
+                break;
+            }
+            deslizarHorizontal(rect(visible.get()), "left");
+            esperarPantallaQuieta();
+            fuente = driver().getPageSource();
+            cuentas.addAll(leerProductos(fuente));
+            avances++;
+        }
+        for (int i = 0; i < avances; i++) {
+            Optional<Element> visible = diapositivaVisible(fuente, REGION_CUENTAS, ancho);
+            if (visible.isEmpty()) {
+                break;
+            }
+            deslizarHorizontal(rect(visible.get()), "right");
+            esperarPantallaQuieta();
+            fuente = driver().getPageSource();
+        }
+        return cuentas;
     }
 
     /** Lecturas de la misma tarjeta (seccion, titulo y monto) se combinan; una sin monto se descarta si hay otra con monto. */
@@ -395,7 +431,7 @@ public class HomeIOS extends PantallaIOS implements HomeScreen {
         if (desc.matches()) {
             String antesDelMonto = desc.group(1).trim();
             String titulo = !textos.isEmpty() && antesDelMonto.startsWith(textos.get(0)) && !textos.get(0).startsWith("$")
-                    ? textos.get(0) : antesDelMonto;
+                    ? textos.get(0) : tituloConocido(antesDelMonto);
             return Optional.of(new ProductoHome(seccion, titulo, antesDelMonto.substring(titulo.length()).trim(),
                     desc.group(2), desc.group(3).trim(), true, false));
         }
@@ -405,6 +441,14 @@ public class HomeIOS extends PantallaIOS implements HomeScreen {
         }
         return Optional.of(new ProductoHome(seccion, textos.get(0), "", "", String.join(" ", textos.subList(1, textos.size())),
                 true, false));
+    }
+
+    /**
+     * Si la tarjeta no expone sus textos por separado, separa el titulo de la etiqueta por los titulos conocidos:
+     * el 11/12/2026 el rotativo llego solo como "Cupo rotativo Cupo aprobado $4.000.000,00".
+     */
+    private static String tituloConocido(String antesDelMonto) {
+        return TITULOS_CREDITO.stream().filter(antesDelMonto::startsWith).findFirst().orElse(antesDelMonto);
     }
 
     @Override

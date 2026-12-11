@@ -22,9 +22,8 @@ public class RegistroDocumentoAndroid extends PantallaAndroid implements Registr
 
     @Override
     public void seleccionarTipoDocumento(TipoDocumento tipo) {
-        tocar(TIPO_DOCUMENTO);
         // El <select> HTML se muestra como dialogo nativo de Android
-        tocar(uiSelector("new UiSelector().resourceId(\"android:id/text1\").text(\"" + tipo.textoEnApp() + "\")"));
+        elegirEnSelectorNativo(TIPO_DOCUMENTO, tipo.textoEnApp());
     }
 
     @Override

@@ -113,6 +113,30 @@ abstract class PantallaAndroid {
         }
     }
 
+    private static final By OPCION_SELECTOR_NATIVO = uiSelector("new UiSelector().resourceId(\"android:id/text1\")");
+
+    /**
+     * Elige una opcion de un select HTML, que Android muestra como dialogo nativo. En BrowserStack (Samsung S23,
+     * 11/12/2026), en el segundo login de la misma sesion el dialogo se volvio a abrir solo tras elegir la opcion y
+     * quedo tapando el boton Ingresar mientras los campos se llenaban por detras. Por eso se confirma que el dialogo
+     * se cerro.
+     */
+    protected void elegirEnSelectorNativo(By campo, String texto) {
+        tocar(campo);
+        tocar(uiSelector("new UiSelector().resourceId(\"android:id/text1\").text(\"" + texto + "\")"));
+        esperarPantallaQuieta();
+        cerrarSelectorNativoAbierto();
+    }
+
+    /** Si quedo abierto el dialogo nativo de un select, lo cierra con Atras (la opcion elegida se conserva). */
+    protected void cerrarSelectorNativoAbierto() {
+        if (presente(OPCION_SELECTOR_NATIVO)) {
+            Allure.step("El selector del tipo de documento quedo abierto tras elegir la opcion; se cerro con Atras");
+            driver().pressKey(new KeyEvent(AndroidKey.BACK));
+            esperarPantallaQuieta();
+        }
+    }
+
     protected void escribir(By by, String valor) {
         WebElement campo = esperarVisible(by);
         tocar(campo);

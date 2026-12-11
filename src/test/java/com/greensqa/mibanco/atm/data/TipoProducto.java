@@ -16,7 +16,8 @@ public enum TipoProducto {
     AHORRO("Cuenta de ahorro", ProductoHome.Seccion.CUENTAS, "cuenta de ahorro", "cuentas de ahorro", "cuenta ahorros"),
     CORRIENTE("Cuenta corriente", ProductoHome.Seccion.CUENTAS, "cuenta corriente", "cuentas corriente"),
     PRESTAMO("Prestamo (libre inversion)", ProductoHome.Seccion.CREDITOS, "prestamos", "prestamo", "libre inversion"),
-    ROTATIVO("Credito rotativo", ProductoHome.Seccion.CREDITOS, "credito rotativo"),
+    // En la app QA (11/12/2026) la tarjeta se titula "Cupo rotativo"
+    ROTATIVO("Credito rotativo", ProductoHome.Seccion.CREDITOS, "credito rotativo", "cupo rotativo"),
     PRE_APROBADO("Credito pre-aprobado", ProductoHome.Seccion.BANNER, "tienes un credito pre-aprobado");
 
     private final String descripcion;

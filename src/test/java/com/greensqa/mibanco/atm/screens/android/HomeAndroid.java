@@ -382,7 +382,9 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
                 continue;
             }
             List<Element> contenido = descendientes(e);
-            if (contenido.stream().anyMatch(c -> c.getAttribute("content-desc").startsWith("Cuenta"))) {
+            // Con el CDT en pantalla el arbol no trae las cuentas de las otras diapositivas (11/12/2026, cliente 96**04)
+            if (contenido.stream().map(c -> c.getAttribute("content-desc"))
+                    .anyMatch(d -> d.startsWith("Cuenta") || d.startsWith("CDT"))) {
                 return contenido.stream().filter(c -> PAGINA_CARRUSEL.matcher(c.getAttribute("content-desc")).matches()).toList();
             }
         }

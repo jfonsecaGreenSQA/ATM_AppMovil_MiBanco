@@ -47,9 +47,8 @@ public class LoginAndroid extends PantallaAndroid implements LoginScreen {
 
     @Override
     public void seleccionarTipoDocumento(TipoDocumento tipo) {
-        tocar(TIPO_DOCUMENTO);
-        // Igual que en el registro, el selector se muestra como dialogo nativo de Android
-        tocar(uiSelector("new UiSelector().resourceId(\"android:id/text1\").text(\"" + tipo.textoEnApp() + "\")"));
+        // El <select> HTML se muestra como dialogo nativo de Android
+        elegirEnSelectorNativo(TIPO_DOCUMENTO, tipo.textoEnApp());
     }
 
     @Override
@@ -90,6 +89,8 @@ public class LoginAndroid extends PantallaAndroid implements LoginScreen {
 
     @Override
     public void ingresar() {
+        // El dialogo del tipo de documento puede volver a abrirse despues de elegir la opcion y tapar Ingresar
+        cerrarSelectorNativoAbierto();
         tocar(INGRESAR);
     }
 
