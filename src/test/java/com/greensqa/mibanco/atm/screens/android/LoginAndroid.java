@@ -87,11 +87,27 @@ public class LoginAndroid extends PantallaAndroid implements LoginScreen {
                 "El input 'password' no estaba en el arbol de accesibilidad; se toco su posicion para darle el foco");
     }
 
+    /**
+     * Toca Ingresar. Con el emulador lento (corrida c08 del 17/12/2026) el toque llego como pulsacion larga: el WebView
+     * selecciono el texto del boton, mostro el menu Copy/Share y no envio el formulario, asi que no se gasto ningun
+     * intento de clave. Si aparece ese menu, se quita la seleccion tocando la franja sin accion y se toca Ingresar una
+     * sola vez mas; un formulario enviado nunca muestra ese menu, por lo que el reintento no duplica el intento de clave.
+     */
     @Override
     public void ingresar() {
         // El dialogo del tipo de documento puede volver a abrirse despues de elegir la opcion y tapar Ingresar
         cerrarSelectorNativoAbierto();
+        if (menuSeleccionTextoVisible(Duration.ofMillis(300))) {
+            quitarSeleccionDeTexto(ZONA_SIN_ACCION);
+        }
         tocar(INGRESAR);
+        if (menuSeleccionTextoVisible(Duration.ofSeconds(2))) {
+            Evidencias.texto("Toque en Ingresar convertido en pulsacion larga",
+                    "El toque selecciono el texto del boton (menu Copiar, Compartir) y no envio el formulario; "
+                            + "se quito la seleccion y se toco Ingresar de nuevo");
+            quitarSeleccionDeTexto(ZONA_SIN_ACCION);
+            tocar(INGRESAR);
+        }
     }
 
     @Override

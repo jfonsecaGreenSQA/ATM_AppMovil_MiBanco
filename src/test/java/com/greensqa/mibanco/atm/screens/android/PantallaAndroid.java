@@ -141,10 +141,20 @@ abstract class PantallaAndroid {
         cerrarSelectorNativoAbierto();
         if (presente(MENU_SELECCION_TEXTO)) {
             Allure.step("Habia texto seleccionado con su menu (Copiar, Compartir) sobre el formulario; se quito tocando una zona vacia");
-            Dimension d = driver().manage().window().getSize();
-            driver().executeScript("mobile: clickGesture", Map.of("x", d.width / 2, "y", (int) (d.height * 0.60)));
-            esperarPantallaQuieta();
+            quitarSeleccionDeTexto(0.60);
         }
+    }
+
+    /** Indica si aparece, dentro de la espera, el menu de texto seleccionado (Copiar, Compartir, Seleccionar todo). */
+    protected boolean menuSeleccionTextoVisible(Duration espera) {
+        return visibleEn(MENU_SELECCION_TEXTO, espera);
+    }
+
+    /** Quita la seleccion de texto tocando una zona sin accion, a la altura indicada como fraccion de la pantalla. */
+    protected void quitarSeleccionDeTexto(double fraccionAlto) {
+        Dimension d = driver().manage().window().getSize();
+        driver().executeScript("mobile: clickGesture", Map.of("x", d.width / 2, "y", (int) (d.height * fraccionAlto)));
+        esperarPantallaQuieta();
     }
 
     /** Si quedo abierto el dialogo nativo de un select, lo cierra con Atras (la opcion elegida se conserva). */
