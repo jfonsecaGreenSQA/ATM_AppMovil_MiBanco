@@ -123,6 +123,8 @@ public class HomeAndroid extends PantallaAndroid implements HomeScreen {
                 .filter(b -> b.getRect().y >= franja)
                 .sorted(Comparator.comparingInt(b -> b.getRect().x))
                 .map(b -> b.getText().trim())
+                // El 16/12/2026 el menu publico un boton sin texto entre Inicio y Operaciones: no es un acceso
+                .filter(t -> !t.isEmpty())
                 .toList();
     }
 

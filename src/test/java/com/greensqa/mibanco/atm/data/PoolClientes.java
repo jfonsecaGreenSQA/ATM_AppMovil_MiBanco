@@ -163,6 +163,22 @@ public final class PoolClientes {
         guardar();
     }
 
+    /** Texto de la observacion con el que se marca un cliente cuya clave rechazo la app. */
+    public static final String MARCA_CLAVE_RECHAZADA = "rechazada (Datos incorrectos)";
+
+    /**
+     * La app ya rechazo esta misma clave para el documento (FALLIDO con la marca de clave rechazada y la clave guardada
+     * igual a la que se va a usar). Una clave distinta, p. ej. entregada de nuevo por QA, no se considera rechazada.
+     */
+    public synchronized boolean claveRechazada(TipoDocumento tipo, String numero, String clave) {
+        cargar();
+        return buscar(tipo, numero)
+                .filter(row -> Estado.FALLIDO.name().equals(texto(row, ESTADO)))
+                .filter(row -> texto(row, OBS).contains(MARCA_CLAVE_RECHAZADA))
+                .filter(row -> texto(row, CLAVE).isEmpty() || texto(row, CLAVE).equals(clave))
+                .isPresent();
+    }
+
     /** Clave guardada de un documento REGISTRADO. */
     public synchronized Optional<String> claveDe(TipoDocumento tipo, String numero) {
         cargar();

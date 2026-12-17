@@ -32,6 +32,7 @@ public class LoginBusiness {
      */
     public String iniciarSesion(Iteracion it) {
         resolverCliente(it);
+        impedirIntentoConClaveRechazada(it);
         bienvenida.iniciarSesion();
         login.esperarVisible();
         login.seleccionarTipoDocumento(it.tipoDocumento());
@@ -47,22 +48,36 @@ public class LoginBusiness {
     }
 
     /**
-     * Si la app rechaza la clave tomada del listado ("Datos incorrectos"), el cliente queda FALLIDO de inmediato para
-     * que ninguna otra iteracion lo vuelva a tomar: al tercer intento fallido la app bloquea el acceso.
+     * No se intenta el ingreso con una clave que la app ya rechazo (en esta ejecucion o en una anterior): al tercer
+     * intento fallido la app bloquea el acceso, y un plan programado repetiria el intento en cada iteracion y en cada
+     * corrida. Se levanta al recuperar la clave (38529) o al informar en el control una clave distinta.
+     */
+    private void impedirIntentoConClaveRechazada(Iteracion it) {
+        if (PoolClientes.get().claveRechazada(it.tipoDocumento(), it.numDocumento(), it.clave())) {
+            throw new AssertionError("No se intenta el ingreso con " + Enmascarador.documento(it.numDocumento())
+                    + ": la app ya rechazo esa clave (Datos incorrectos) y otro intento acerca el bloqueo del acceso."
+                    + " Recupere la clave (caso 38529) o informe una clave distinta en el control");
+        }
+    }
+
+    /**
+     * Si la app rechaza la clave ("Datos incorrectos"), venga del listado o del control, el cliente queda FALLIDO de
+     * inmediato con esa clave guardada, para que ninguna otra iteracion ni ejecucion la vuelva a intentar.
      */
     private void registrarClaveRechazada(Iteracion it) {
-        if (!it.claveDelListado() || !login.hayAviso()) {
+        if (!login.hayAviso()) {
             return;
         }
         String aviso = login.textoAviso();
         if (!aviso.startsWith(DATOS_INCORRECTOS)) {
             return;
         }
-        PoolClientes.get().actualizar(it.tipoDocumento(), it.numDocumento(), PoolClientes.Estado.FALLIDO, null,
-                it.caso().idAzure(), "Clave del listado rechazada (Datos incorrectos) en " + it.idPrueba()
+        String origen = it.claveDelListado() ? "Clave del listado " : "Clave del control ";
+        PoolClientes.get().actualizar(it.tipoDocumento(), it.numDocumento(), PoolClientes.Estado.FALLIDO, it.clave(),
+                it.caso().idAzure(), origen + PoolClientes.MARCA_CLAVE_RECHAZADA + " en " + it.idPrueba()
                         + "; no reintentar (al tercer intento la app bloquea el acceso). Revisar o recuperar la clave");
-        Allure.step("La app rechazo la clave del listado para " + Enmascarador.documento(it.numDocumento())
-                + ": el cliente queda FALLIDO en el listado");
+        Allure.step("La app rechazo la clave para " + Enmascarador.documento(it.numDocumento())
+                + ": el cliente queda FALLIDO en el listado y no se vuelve a intentar con esa clave");
     }
 
     public boolean homeVisible() {

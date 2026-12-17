@@ -128,6 +128,25 @@ abstract class PantallaAndroid {
         cerrarSelectorNativoAbierto();
     }
 
+    private static final By MENU_SELECCION_TEXTO =
+            uiSelector("new UiSelector().textMatches(\"(?i)^(copy|copiar|select all|seleccionar todo)$\")");
+
+    /**
+     * Deja el formulario listo antes de tocar Continuar. En el emulador (16/12/2026) se vieron dos estorbos: el
+     * selector del tipo de documento se volvio a abrir y tapo Continuar (registro con CE), y el toque que cierra el
+     * teclado cayo como pulsacion larga sobre el titulo y dejo una palabra seleccionada con el menu Copy/Share, de
+     * modo que el toque en Continuar solo quito la seleccion (recuperacion de clave).
+     */
+    protected void despejarAntesDeContinuar() {
+        cerrarSelectorNativoAbierto();
+        if (presente(MENU_SELECCION_TEXTO)) {
+            Allure.step("Habia texto seleccionado con su menu (Copiar, Compartir) sobre el formulario; se quito tocando una zona vacia");
+            Dimension d = driver().manage().window().getSize();
+            driver().executeScript("mobile: clickGesture", Map.of("x", d.width / 2, "y", (int) (d.height * 0.60)));
+            esperarPantallaQuieta();
+        }
+    }
+
     /** Si quedo abierto el dialogo nativo de un select, lo cierra con Atras (la opcion elegida se conserva). */
     protected void cerrarSelectorNativoAbierto() {
         if (presente(OPCION_SELECTOR_NATIVO)) {
@@ -137,11 +156,26 @@ abstract class PantallaAndroid {
         }
     }
 
+    /**
+     * Escribe en el campo. Si el WebView vuelve a pintar el formulario entre la busqueda y la escritura
+     * (observado el 16/12 en el login: StaleElementReferenceException), busca el campo de nuevo y reintenta.
+     */
     protected void escribir(By by, String valor) {
-        WebElement campo = esperarVisible(by);
-        tocar(campo);
-        campo.clear();
-        campo.sendKeys(valor);
+        for (int intento = 1; ; intento++) {
+            try {
+                WebElement campo = esperarVisible(by);
+                tocar(campo);
+                campo.clear();
+                campo.sendKeys(valor);
+                return;
+            } catch (org.openqa.selenium.StaleElementReferenceException e) {
+                if (intento >= 3) {
+                    throw e;
+                }
+                Allure.step("El formulario se volvio a pintar mientras se escribia; se busco el campo de nuevo");
+                esperarPantallaQuieta();
+            }
+        }
     }
 
     /**
